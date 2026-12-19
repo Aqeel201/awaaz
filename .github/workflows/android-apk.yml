@@ -1,0 +1,82 @@
+name: Android APK
+
+# Signed release APK.
+#  - Push a version tag (git tag v0.1.0 && git push origin v0.1.0) -> builds the APK and
+#    creates a GitHub Release with the APK attached and notes from release-notes/<tag>.md.
+#  - Manual run (Actions tab -> Android APK -> Run workflow) -> builds the APK as an artifact only.
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v3
+      - run: npm ci
+      - name: Typecheck + tests
+        run: |
+          npx tsc --noEmit
+          npx jest --ci --runInBand
+      - name: Check release notes
+        if: startsWith(github.ref, 'refs/tags/v')
+        working-directory: .
+        run: |
+          test -f "release-notes/${GITHUB_REF_NAME}.md" || { echo "::error::release-notes/${GITHUB_REF_NAME}.md is missing"; exit 1; }
+      # Release signing from repo secrets KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD (docs/SIGNING.md).
+      # Tag builds REQUIRE them (every release must use the same key so updates install over old versions).
+      # Manual builds without them fall back to the debug key (installable, test only).
+      - name: Configure signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/awaaz-release.jks"
+            mkdir -p ~/.gradle
+            {
+              echo "AWAAZ_STORE_FILE=$RUNNER_TEMP/awaaz-release.jks"
+              echo "AWAAZ_STORE_PASSWORD=$KEYSTORE_PASSWORD"
+              echo "AWAAZ_KEY_ALIAS=$KEY_ALIAS"
+              echo "AWAAZ_KEY_PASSWORD=$KEY_PASSWORD"
+            } >> ~/.gradle/gradle.properties
+            echo "Release signing configured."
+          elif [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "::error::Signing secrets are missing; refusing to publish a debug-signed release."; exit 1
+          else
+            echo "::warning::No signing secrets: APK will be debug-signed (test only)."
+          fi
+      - name: Build APK (expo prebuild + gradle assembleRelease)
+        run: ./scripts/build-apk.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Awaaz-apk
+          path: app/dist/*.apk
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" app/dist/*.apk \
+            --title "Awaaz $GITHUB_REF_NAME" \
+            --notes-file "release-notes/${GITHUB_REF_NAME}.md"
