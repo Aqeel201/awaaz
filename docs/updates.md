@@ -30,7 +30,17 @@ export EXPO_TOKEN=<token>          # vault: "Expo access token (aqee)"
 export NODE_USE_ENV_PROXY=1        # Hark sandbox only
 npx eas-cli update --channel production --message "Short description" --non-interactive
 ```
-The command prints the update group id and Android update id. Check it with
+The command prints the update group id and Android update id.
+
+**On an arm64 Linux machine (the Hark sandbox):** `node_modules/hermes-compiler` ships no linux-arm64 `hermesc`, so the
+normal export fails at the Hermes bytecode step. Export plain JS first and publish that (Hermes runs JS source too):
+```bash
+CI=1 npx expo export --platform android --output-dir dist --no-bytecode
+npx eas-cli update --channel production --environment production --platform android \
+  --skip-bundler --input-dir dist --message "..." --non-interactive
+rm -rf dist
+```
+On x86_64 (GitHub Actions, most laptops) the plain `eas update` command works with bytecode. Check it with
 `npx eas-cli update:list --branch production --limit 5`.
 
 ## Publishing a new APK
@@ -41,4 +51,5 @@ build with `eas build -p android --profile production`, verify the signature, at
 ## History
 | Date | What | Id |
 |---|---|---|
-| 2026-12-20 | APK 0.1.2 (versionCode 3), runtime 0.1.2 | release `day2-fix-2026-12-20` |
+| 2026-12-20 | APK 0.1.2 (versionCode 3), runtime 0.1.2, EAS build `ea5ac819` | [release `day2-fix-2026-12-20`](https://github.com/Aqeel201/awaaz/releases/tag/day2-fix-2026-12-20) |
+| 2026-12-20 | Test OTA #1 (Settings about text gets "(OTA update #1 ✓)"), channel `production`, runtime 0.1.2, commit `cf498f1` | update `01a29032-07e1-78b5-a355-708512947ace` (group `4abd8302-6ab5-431f-a248-e4de62c0e9b7`) |
