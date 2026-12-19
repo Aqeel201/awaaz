@@ -41,6 +41,11 @@ export default function Home() {
             Dev: orb states →
           </Text>
         </Link>
+        <Link href="/splash" style={{ marginTop: spacing.xs, alignSelf: 'center' }}>
+          <Text variant="caption" color="text3">
+            Dev: onboarding dobara dekhein →
+          </Text>
+        </Link>
       </View>
     </SafeAreaView>
   );

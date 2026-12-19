@@ -48,6 +48,8 @@ export interface OrbProps {
   level?: number;
   /** Turn animations off (screenshots, reduced motion). */
   animated?: boolean;
+  /** Draw the soft halo behind the orb (off for the splash logo). */
+  halo?: boolean;
   style?: StyleProp<ViewStyle>;
   testID?: string;
 }
@@ -80,7 +82,7 @@ function useDotBucket(bucket: number, spin: SharedValue<number>, c: number, R: n
   });
 }
 
-export function Orb({ state = 'idle', mode, size = 220, level = 0.6, animated = true, style, testID = 'orb' }: OrbProps) {
+export function Orb({ state = 'idle', mode, size = 220, level = 0.6, animated = true, halo = true, style, testID = 'orb' }: OrbProps) {
   const theme = useTheme();
   const activeMode = mode ?? theme.mode;
   const pal = orbPalette(state, activeMode);
@@ -191,6 +193,7 @@ export function Orb({ state = 'idle', mode, size = 220, level = 0.6, animated = 
     >
       <Canvas style={{ width: size, height: size }}>
         {/* halo */}
+        {halo && (
         <Circle cx={c} cy={c} r={haloR}>
           <RadialGradient
             c={center}
@@ -199,6 +202,7 @@ export function Orb({ state = 'idle', mode, size = 220, level = 0.6, animated = 
             positions={[0, 0.45, 0.7, 1]}
           />
         </Circle>
+        )}
 
         {/* ring */}
         <Circle cx={c} cy={c} r={ringR} style="stroke" strokeWidth={1.2} opacity={0.55}>

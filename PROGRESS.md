@@ -1,6 +1,39 @@
 # Awaaz — Progress (live)
 
-_Last update: 2026-12-19 · branch `feat/2026-12-19-eas-build` → `main`_
+_Last update: 2026-12-20 · branch `feat/2026-12-20-onboarding` → `main`_
+
+## ✅ Din 2 mukammal: Onboarding screens (2026-12-20)
+
+- **Splash (01):** orb + do awaaz arcs, "awaaz", tagline, chalta loader, neeche zubanen. Light + dark.
+- **Intro (02–04):** 3 pages swipe ya "Aage" se: "Bas boliye, kaam ho jayega", "Apni zubaan mein baat karein" (sunta hua orb + language chips), "Aapka phone, aapka control" (shield). Skip har page par.
+- **Ijazatein (05):** asli Android permissions: Microphone, Contacts, Phone aur SMS, Notifications. Har aik ki wajah Roman Urdu mein. Accessibility par Android settings khulti hai. "2 / 5 allowed" ginti, "Sab allow karein" aik dafa sab maangta hai phir "Aage" ban jata hai (user kabhi phansta nahi).
+- **Naam + awaaz (06):** naam likhein ya chip (Awaaz, Saathi, Jugnu, Noor, Sher) chunein, "Wake phrase: Hey Jugnu" foran badalta hai; 4 awaazein (Zara, Hamza, Noor, Rehan), play par waveform chalti hai.
+- **Wake-word training (07):** "Teen baar boliye", 3 takes (Ho gaya → Sun rahe hain → Baaqi), Dobara, Aage. Abhi orb tap = aik take; asal sunna Din 7.
+- **Save:** naam, awaaz, training aur "onboarding ho gaya" phone mein save. Pehli dafa app kholo to onboarding, phir seedha Home. Home par "Dev: onboarding dobara dekhein" link.
+- **Version 0.1.1** (versionCode 2).
+- **Tests:** 31 se barh kar 70 ✅, typecheck ✅.
+
+### 📘 Seekho: Design ke coordinates ko phone par lana
+- **Masla:** design 390×844 ka hai, phone har size ka. SVG mein text ka `y` uski baseline hai, React Native top se rakhta hai.
+- **Files:** `app/src/layout/designFrame.ts`, `useDesignFrame.ts`
+- **Concept:** `y(v)` design ki position ko phone par map karta hai (status bar ke neeche se, proportional). 390×844 phone par bilkul 1:1. `textTop()` font ke metrics (ascent 1.038, kul 1.26) se baseline ko top banata hai.
+```ts
+const f = useDesignFrame();
+<Text style={{ position: 'absolute', top: f.y(textTop(560, 30, 38)), fontSize: 30, lineHeight: 38 }}>…</Text>
+<Button style={{ position: 'absolute', top: f.y(722) }} … />
+```
+
+### 📘 Seekho: Android runtime permissions
+- **Files:** `app/src/onboarding/permissions.ts`, `app/app.json` (`android.permissions`)
+- **Concept:** permission pehle `app.json` mein likhte hain (APK ke manifest mein jati hai), phir app chalte hue `PermissionsAndroid.request` se user se poochte hain. "Don't ask again" ho jaye to result `never_ask_again` aata hai: phir sirf app ki settings se on hoti hai. Android 13 se pehle notifications ki ijazat hoti hi nahi, is liye wahan "allowed" maante hain.
+```ts
+const res = await PermissionsAndroid.requestMultiple([P.CALL_PHONE, P.SEND_SMS]);
+if (Object.values(res).some(v => v === 'never_ask_again')) openAppSettings();
+```
+
+### 📘 Seekho: Context + AsyncStorage se "pehli dafa" yaad rakhna
+- **File:** `app/src/onboarding/OnboardingProvider.tsx`, `app/app/(tabs)/_layout.tsx`
+- **Concept:** app khulte hi provider storage parhta hai (`ready`). Jab tak `done` nahi, tabs layout `<Redirect href="/splash" />` karta hai. Aakhri step par `complete()` `awaaz.onboarding.done = "1"` save karta hai.
 
 ## ✅ EAS Build: pehla APK Expo par (2026-12-19)
 
@@ -67,5 +100,5 @@ echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/awaaz-release.jks"
 echo "AWAAZ_STORE_FILE=$RUNNER_TEMP/awaaz-release.jks" >> ~/.gradle/gradle.properties
 ```
 
-## ⏭️ Agla (Din 2-3)
-Saari screens design jaisi (light + dark): splash, onboarding 1-3, permissions, naam + awaaz, home, listening, thinking, confirm, done, chat, routines, settings.
+## ⏭️ Agla (Din 3, 21 Dec)
+Main screens: Awaaz home, Chat, Routines, Listening, Thinking, Confirm sheet, Done, Offline, Settings (light + dark), navigation.

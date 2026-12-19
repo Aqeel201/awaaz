@@ -172,3 +172,22 @@ export const components = {
   tabBar: { height: 90, micRadius: 28, micRingRadius: 34 },
   minTapTarget: 44,
 } as const;
+
+/**
+ * Screen background tints (screens 02–07): two soft radial washes over `bg`,
+ * teal from the top-left and coral from the top-right. Light values are from the
+ * design SVGs (tintA/tintB); dark is derived (dark primary/accent at low opacity).
+ */
+export const screenTint: Record<ColorScheme, { teal: string; tealOpacity: number; coral: string; coralOpacity: number }> = {
+  light: { teal: '#BFEDE5', tealOpacity: 0.85, coral: '#FFD9CC', coralOpacity: 0.8 },
+  dark: { teal: '#2CC4AE', tealOpacity: 0.16, coral: '#FF8C6E', coralOpacity: 0.1 },
+};
+
+/**
+ * Card / floating-chip shadow from the design: two flat offsets (y+2 at 4%, y+6 at 5%)
+ * of #3A2E1E, no blur. Written as CSS box-shadow (RN 0.76+).
+ */
+export const cardShadow: Record<ColorScheme, string> = {
+  light: '0px 2px 0px rgba(58, 46, 30, 0.04), 0px 6px 0px rgba(58, 46, 30, 0.05)',
+  dark: '0px 2px 0px rgba(0, 0, 0, 0.18), 0px 6px 0px rgba(0, 0, 0, 0.22)',
+};
