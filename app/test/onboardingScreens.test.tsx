@@ -185,14 +185,58 @@ describe('Name & voice (06)', () => {
     expect(ob.voice).toBe('noor');
     jest.useRealTimers();
   });
+
+  it('plays the sample with Android TTS (Noor: own pitch/rate, Roman Urdu line)', async () => {
+    const Speech = require('expo-speech');
+    await wrap(<NameVoice />);
+    await fireEvent.press(screen.getByTestId('voice-noor-play'));
+    await waitFor(() => expect(Speech.speak).toHaveBeenCalled());
+    const [text, opts] = Speech.speak.mock.calls[0];
+    expect(text).toMatch(/نور/); // no voices listed → engine default for ur-PK, Urdu line
+    expect(opts).toMatchObject({ pitch: 1.2, rate: 1.08 });
+  });
+
+  it('explains when the phone has no TTS engine', async () => {
+    const Speech = require('expo-speech');
+    Speech.speak.mockImplementationOnce((_t: string, o: { onError: (e: Error) => void }) => o.onError(new Error('no engine')));
+    await wrap(<NameVoice />);
+    await fireEvent.press(screen.getByTestId('voice-rehan-play'));
+    await waitFor(() => expect(screen.getByTestId('tts-error')).toHaveTextContent(/Text-to-Speech engine nahi mila/));
+  });
 });
 
+type FakeStt = {
+  start: jest.Mock;
+  abort: jest.Mock;
+  stop: jest.Mock;
+  getPermissionsAsync: jest.Mock;
+  requestPermissionsAsync: jest.Mock;
+  emit: (name: string, payload?: unknown) => void;
+};
+const stt = (global as unknown as { __stt: FakeStt }).__stt;
+/** One recognition session: start → final transcript → end. */
+const say = async (text: string) =>
+  act(async () => {
+    stt.emit('start');
+    stt.emit('result', { isFinal: true, results: [{ transcript: text }] });
+    stt.emit('end');
+  });
+
 describe('Wake-word training (07)', () => {
-  it('uses the chosen name and counts three takes', async () => {
+  it('listens on open (ur-PK) and counts takes only when the name is heard', async () => {
     await wrap(<WakeTraining />, 'light', { name: 'Jugnu' });
     expect(screen.getByTestId('wake-phrase')).toHaveTextContent('“Hey Jugnu”');
+    await waitFor(() => expect(stt.start).toHaveBeenCalledTimes(1));
+    expect(stt.start.mock.calls[0][0]).toMatchObject({ lang: 'ur-PK', interimResults: true, contextualStrings: ['Hey Jugnu', 'Jugnu'] });
     expect(screen.getByLabelText('Take 1: Sun rahe hain')).toBeTruthy();
-    for (let i = 0; i < 3; i++) await fireEvent.press(screen.getByTestId('training-orb'));
+
+    await say('aaj mausam kaisa hai');
+    expect(screen.getByLabelText('Take 1: Sun rahe hain')).toBeTruthy();
+    expect(screen.getByTestId('live-transcript')).toHaveTextContent('“aaj mausam kaisa hai”');
+
+    await say('hey jugnu');
+    await say('ہے جگنو'); // Urdu script from the ur-PK recogniser
+    await say('हे जुगनू'); // Devanagari from hi-IN
     expect(screen.getByLabelText('Take 3: Ho gaya')).toBeTruthy();
     expect(screen.getByText('Shabaash! Ab aap ki awaaz pehchan li gayi')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('btn-continue'));
@@ -201,9 +245,49 @@ describe('Wake-word training (07)', () => {
     expect(mockRouter.replace).toHaveBeenCalledWith('/');
   });
 
+  it('shows the live (partial) transcript', async () => {
+    await wrap(<WakeTraining />, 'light', { name: 'Noor' });
+    await waitFor(() => expect(stt.start).toHaveBeenCalled());
+    await act(async () => {
+      stt.emit('start');
+      stt.emit('result', { isFinal: false, results: [{ transcript: 'hey' }] });
+    });
+    expect(screen.getByTestId('live-transcript')).toHaveTextContent('“hey”');
+  });
+
+  it('falls back to hi-IN when Urdu is not supported', async () => {
+    await wrap(<WakeTraining />);
+    await waitFor(() => expect(stt.start).toHaveBeenCalledTimes(1));
+    await act(async () => stt.emit('error', { error: 'language-not-supported' }));
+    expect(stt.start).toHaveBeenCalledTimes(2);
+    expect(stt.start.mock.calls[1][0]).toMatchObject({ lang: 'hi-IN' });
+  });
+
+  it('asks for the mic and explains when it is refused', async () => {
+    stt.getPermissionsAsync.mockResolvedValueOnce({ granted: false, canAskAgain: true });
+    stt.requestPermissionsAsync.mockResolvedValueOnce({ granted: false, canAskAgain: false });
+    await wrap(<WakeTraining />);
+    await waitFor(() => expect(screen.getByTestId('live-transcript')).toHaveTextContent(/Mic ki ijazat chahiye/));
+    expect(stt.start).not.toHaveBeenCalled();
+  });
+
+  it('a tap on the orb listens again after nothing was heard', async () => {
+    await wrap(<WakeTraining />);
+    await waitFor(() => expect(stt.start).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      stt.emit('start');
+      stt.emit('error', { error: 'no-speech' });
+      stt.emit('end');
+    });
+    expect(screen.getByTestId('live-transcript')).toHaveTextContent(/Kuch sunai nahi diya/);
+    await fireEvent.press(screen.getByTestId('training-orb'));
+    await waitFor(() => expect(stt.start).toHaveBeenCalledTimes(2));
+  });
+
   it('Dobara resets the takes', async () => {
     await wrap(<WakeTraining />);
-    await fireEvent.press(screen.getByTestId('training-orb'));
+    await waitFor(() => expect(stt.start).toHaveBeenCalled());
+    await say('Hey Awaaz');
     expect(screen.getByLabelText('Take 1: Ho gaya')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('btn-retry'));
     expect(screen.getByLabelText('Take 1: Sun rahe hain')).toBeTruthy();

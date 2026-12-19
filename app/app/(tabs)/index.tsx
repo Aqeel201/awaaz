@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Chip, ModeSwitch, Orb, Text, type OrbState } from '../../src/components';
+import { Chip, Icon, ModeSwitch, Orb, Text, type OrbState } from '../../src/components';
 import { useTheme } from '../../src/theme';
 
 /** Awaaz home (Day 1 placeholder: real screen 08 comes on Day 2). Tap the orb to preview states. */
@@ -15,6 +15,17 @@ export default function Home() {
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
       <View style={{ flex: 1, paddingHorizontal: spacing.lg, paddingTop: spacing.xl }}>
+        <Link href="/settings" asChild>
+          <Pressable
+            testID="btn-settings"
+            accessibilityRole="button"
+            accessibilityLabel="Settings"
+            hitSlop={8}
+            style={{ position: 'absolute', right: spacing.lg, top: spacing.md, width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', zIndex: 2 }}
+          >
+            <Icon name="settings" size={20} color={colors.text} />
+          </Pressable>
+        </Link>
         <Text variant="overline" color="text3">
           ASSISTANT
         </Text>

@@ -1,6 +1,6 @@
 {
   "name": "awaaz-app",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "main": "expo-router/entry",
   "private": true,
   "scripts": {
@@ -15,10 +15,13 @@
     "@react-native-async-storage/async-storage": "2.2.0",
     "@shopify/react-native-skia": "2.14.0",
     "expo": "~58.1.4",
+    "expo-application": "~58.1.2",
     "expo-constants": "~58.0.16",
     "expo-font": "~58.0.12",
     "expo-linking": "~58.0.17",
     "expo-router": "~58.1.1",
+    "expo-speech": "~58.0.4",
+    "expo-speech-recognition": "^58.2.0",
     "expo-splash-screen": "~58.0.15",
     "expo-status-bar": "~58.0.6",
     "expo-system-ui": "~58.0.7",

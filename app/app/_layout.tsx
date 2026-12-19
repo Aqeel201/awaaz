@@ -19,6 +19,7 @@ function ThemedStack() {
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="(onboarding)" options={{ animation: 'fade' }} />
+        <Stack.Screen name="settings/index" />
         <Stack.Screen name="dev" options={{ headerShown: true, title: 'Dev · Orb states' }} />
       </Stack>
     </>

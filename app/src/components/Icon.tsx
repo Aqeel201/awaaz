@@ -21,7 +21,13 @@ export type IconName =
   | 'bell'
   | 'sparkle'
   | 'info'
-  | 'refresh';
+  | 'refresh'
+  | 'chevron'
+  | 'history'
+  | 'palette'
+  | 'bubble'
+  | 'download'
+  | 'settings';
 
 interface Props {
   name: IconName;
@@ -98,6 +104,29 @@ export function Icon({ name, size = 24, color, strokeWidth = 1.8 }: Props) {
         </>
       )}
       {name === 'refresh' && <Path d="M20.5 12a8.5 8.5 0 1 1-2.5-6M20.5 3.5V8H16" {...common} />}
+      {name === 'chevron' && <Path d="M9 5l7 7-7 7" {...common} />}
+      {name === 'history' && <Path d="M3.5 12a8.5 8.5 0 1 0 2.5-6M3.5 3.5V8H8M12 7.5V12l3 2" {...common} />}
+      {name === 'palette' && (
+        <>
+          <Path d="M12 3a9 9 0 0 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-1.3-1.1-1.6-1.1-2.7 0-1 .8-1.6 1.8-1.6H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z" {...common} />
+          <Circle cx={7.5} cy={11} r={1.2} {...common} />
+          <Circle cx={10} cy={7} r={1.2} {...common} />
+          <Circle cx={15} cy={7.5} r={1.2} {...common} />
+        </>
+      )}
+      {name === 'bubble' && (
+        <>
+          <Circle cx={12} cy={12} r={9} {...common} />
+          <Circle cx={12} cy={12} r={4} {...common} />
+        </>
+      )}
+      {name === 'download' && <Path d="M12 3.5v11.5M7 10.5l5 5 5-5M4.5 20.5h15" {...common} />}
+      {name === 'settings' && (
+        <>
+          <Circle cx={12} cy={12} r={3} {...common} />
+          <Path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" {...common} />
+        </>
+      )}
       {name === 'wifioff' && (
         <Path d="M3 3l18 18M8.6 16.4a5 5 0 0 1 6.5-.3M5.2 12.9a10 10 0 0 1 4.6-2.6M18.8 12.9a10 10 0 0 0-2.4-1.7M2 8.8a15 15 0 0 1 4-2.6M22 8.8a15 15 0 0 0-11.5-3.9M12 20h.01" {...common} />
       )}

@@ -1,17 +1,19 @@
 import { useRouter } from 'expo-router';
-import { useReducer } from 'react';
-import { Pressable, View } from 'react-native';
+import { useEffect, useReducer } from 'react';
+import { Linking, Pressable, View } from 'react-native';
 
 import { Button, Icon, Orb, Text } from '../../src/components';
 import { ScreenBackground, TakeStep, TopBar, fonts } from '../../src/components/onboarding';
 import { textTop, useDesignFrame } from '../../src/layout';
 import { initialTraining, isTrainingComplete, takeStates, trainingReducer, useOnboarding, wakePhrase } from '../../src/onboarding';
 import { useTheme } from '../../src/theme';
+import { useWakeTraining } from '../../src/voice/useWakeTraining';
 
 /**
  * Screen 07 (Step 2 / 2): say the wake phrase three times.
- * Day 2 = UI. The on-device wake-word model (openWakeWord) is wired in on Day 7;
- * until then a tap on the orb counts as one take.
+ * Each take uses Android speech recognition (ur-PK → hi-IN → en-IN) and counts when the
+ * name is roughly heard; the live transcript shows in the hint box. A tap on the orb starts
+ * listening again. The always-on wake-word model (openWakeWord) arrives on Day 7.
  */
 export default function WakeTraining() {
   const router = useRouter();
@@ -21,6 +23,30 @@ export default function WakeTraining() {
   const [training, dispatch] = useReducer(trainingReducer, initialTraining);
   const complete = isTrainingComplete(training);
   const steps = takeStates(training);
+  const phrase = wakePhrase(ob.name);
+  const listen = useWakeTraining({ name: ob.name, phrase, active: !complete, onTake: () => dispatch({ type: 'heard' }) });
+  const { start, stop } = listen;
+
+  // Start listening for the first take as soon as the screen opens.
+  useEffect(() => {
+    start();
+    return () => stop();
+  }, [start, stop]);
+
+  const onOrb = () => {
+    if (listen.status === 'denied') {
+      Linking.openSettings().catch(() => undefined);
+      return;
+    }
+    start();
+  };
+  const retry = () => {
+    stop();
+    dispatch({ type: 'retry' });
+    setTimeout(start, 300);
+  };
+  const listening = listen.status === 'listening' || listen.status === 'starting';
+  const hint = complete ? 'Teeno takes ho gayin ✓' : listen.transcript ? `“${listen.transcript}”` : listen.message;
 
   const finish = () => {
     ob.setWakeTrained(complete);
@@ -56,12 +82,12 @@ export default function WakeTraining() {
       <Pressable
         testID="training-orb"
         accessibilityRole="button"
-        accessibilityLabel={complete ? 'Training mukammal' : `${wakePhrase(ob.name)} boliye`}
+        accessibilityLabel={complete ? 'Training mukammal' : listening ? 'Sun rahe hain' : `Orb dabayein aur ${phrase} boliye`}
         disabled={complete}
-        onPress={() => dispatch({ type: 'heard' })}
+        onPress={onOrb}
         style={{ position: 'absolute', left: f.x(195) - orbSize / 2, top: f.y(370) - orbSize / 2, width: orbSize, height: orbSize }}
       >
-        <Orb state={complete ? 'done' : 'listening'} size={orbSize} />
+        <Orb state={complete ? 'done' : listening ? 'listening' : 'idle'} size={orbSize} />
       </Pressable>
 
       {/* connectors between the three takes */}
@@ -103,8 +129,10 @@ export default function WakeTraining() {
           gap: 10,
         }}
       >
-        <Icon name="info" size={22} color={colors.text2} strokeWidth={1.8} />
-        <Text style={{ fontSize: 13.5, lineHeight: 18, fontFamily: fonts.SEMI, color: colors.text2 }}>Khamosh jagah par behtar seekhta hai</Text>
+        <Icon name={listening ? 'mic' : 'info'} size={22} color={listening ? colors.accent : colors.text2} strokeWidth={1.8} />
+        <Text testID="live-transcript" numberOfLines={2} style={{ flex: 1, paddingRight: 12, fontSize: 13.5, lineHeight: 18, fontFamily: fonts.SEMI, color: colors.text2 }}>
+          {hint}
+        </Text>
       </View>
 
       <Button
@@ -112,7 +140,7 @@ export default function WakeTraining() {
         variant="secondary"
         icon="refresh"
         label="Dobara"
-        onPress={() => dispatch({ type: 'retry' })}
+        onPress={retry}
         style={{ position: 'absolute', left: 20, top: f.y(728), width: 120 * f.kx, paddingHorizontal: 0 }}
       />
       <Button

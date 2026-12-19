@@ -4,7 +4,7 @@
     "slug": "awaaz",
     "owner": "skarduride-team",
     "scheme": "awaaz",
-    "version": "0.1.1",
+    "version": "0.1.2",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "userInterfaceStyle": "automatic",
@@ -13,7 +13,7 @@
     ],
     "android": {
       "package": "com.aqeel.awaaz",
-      "versionCode": 2,
+      "versionCode": 3,
       "adaptiveIcon": {
         "backgroundColor": "#0E7F71",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -47,7 +47,20 @@
         }
       ],
       "./plugins/withReleaseSigning",
-      "./plugins/withAndroidBuildTweaks"
+      "./plugins/withAndroidBuildTweaks",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Awaaz aap ki awaaz sunne ke liye mic use karta hai.",
+          "speechRecognitionPermission": "Awaaz aap ki baat samajhne ke liye speech recognition use karta hai.",
+          "androidSpeechServicePackages": [
+            "com.google.android.googlequicksearchbox",
+            "com.google.android.tts",
+            "com.google.android.as"
+          ]
+        }
+      ],
+      "./plugins/withAwaazAccessibility"
     ],
     "experiments": {
       "typedRoutes": false
