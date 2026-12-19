@@ -1,0 +1,46 @@
+{
+  "expo": {
+    "name": "Awaaz",
+    "slug": "awaaz",
+    "scheme": "awaaz",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "userInterfaceStyle": "automatic",
+    "platforms": ["android"],
+    "android": {
+      "package": "com.aqeel.awaaz",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#0E7F71",
+        "foregroundImage": "./assets/images/android-icon-foreground.png",
+        "backgroundImage": "./assets/images/android-icon-background.png",
+        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "softwareKeyboardLayoutMode": "resize"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/splash-icon-light.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#F6FBF9",
+          "dark": {
+            "image": "./assets/images/splash-icon-dark.png",
+            "backgroundColor": "#0A6B5F"
+          }
+        }
+      ],
+      "./plugins/withReleaseSigning",
+      "./plugins/withAndroidBuildTweaks"
+    ],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}
