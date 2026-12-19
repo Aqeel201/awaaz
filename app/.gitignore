@@ -16,3 +16,7 @@ coverage/
 *.pem
 keystore.properties
 *signing-info*.txt
+
+# EAS local credentials (keystore + passwords) — never commit
+credentials.json
+credentials/
