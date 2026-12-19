@@ -1,0 +1,7 @@
+{
+  "name": "awaaz-accessibility",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Awaaz local Expo module: is the Awaaz Accessibility service turned on?",
+  "main": "index.ts"
+}

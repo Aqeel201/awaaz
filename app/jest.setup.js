@@ -41,3 +41,33 @@ jest.mock('@shopify/react-native-skia', () => {
     Skia: { PathBuilder: { Make: makeBuilder } },
   };
 });
+
+// Android SpeechRecognizer (expo-speech-recognition): a fake engine tests can drive with
+// global.__stt.emit('result', {...}). start/stop/abort are jest.fn()s.
+jest.mock('expo-speech-recognition', () => {
+  const listeners = {};
+  const engine = {
+    start: jest.fn(),
+    stop: jest.fn(),
+    abort: jest.fn(),
+    isRecognitionAvailable: jest.fn(() => true),
+    getPermissionsAsync: jest.fn(async () => ({ granted: true, canAskAgain: true })),
+    requestPermissionsAsync: jest.fn(async () => ({ granted: true, canAskAgain: true })),
+    addListener: jest.fn((name, cb) => {
+      (listeners[name] = listeners[name] || new Set()).add(cb);
+      return { remove: () => listeners[name].delete(cb) };
+    }),
+    emit: (name, payload) => [...(listeners[name] || [])].forEach(cb => cb(payload)),
+    listenerCount: name => (listeners[name] ? listeners[name].size : 0),
+  };
+  global.__stt = engine;
+  return { ExpoSpeechRecognitionModule: engine, useSpeechRecognitionEvent: jest.fn() };
+});
+
+// Android TTS (expo-speech).
+jest.mock('expo-speech', () => ({
+  speak: jest.fn(),
+  stop: jest.fn(async () => undefined),
+  getAvailableVoicesAsync: jest.fn(async () => []),
+  isSpeakingAsync: jest.fn(async () => false),
+}));

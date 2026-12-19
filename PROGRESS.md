@@ -1,6 +1,33 @@
 # Awaaz — Progress (live)
 
-_Last update: 2026-12-20 · branch `feat/2026-12-20-onboarding` → `main`_
+_Last update: 2026-12-20 · branch `fix/2026-12-20-day2-feedback` → `main`_
+
+## 🛠️ Din 2 fixes: aap ke phone test ke baad (2026-12-20, v0.1.2)
+
+- **Accessibility mein Awaaz nazar nahi aata tha:** ab app mein asal Android Accessibility service hai (config plugin + Kotlin class + `BIND_ACCESSIBILITY_SERVICE`). Settings → Accessibility → Installed/Downloaded apps mein **Awaaz** milega. Ijazatein wali screen ab batati hai ke service on hai ya nahi ("Allowed"). Android 13+ par switch grey ho to: Settings → Apps → Awaaz → ⋮ → "Allow restricted settings".
+- **Awaaz ka sample nahi bajta tha:** ab play dabane par phone ka Text-to-Speech asal mein bolta hai. Har awaaz ki apni pitch/raftaar aur jahan mumkin ho alag installed voice (Urdu → Hindi → English-India). TTS engine na ho to saaf message aur TTS settings ka button.
+- **Bolne par kuch sunai nahi deta tha:** wake-word training ab asal speech recognition se (Android SpeechRecognizer, ur-PK → hi-IN → en-IN). Jo bolte hain woh live likha aata hai; take tab ginti hoti hai jab naam ("Hey Jugnu") taqreeban sun liya jaye. Urdu, Hindi aur English likhai teeno samajhta hai.
+- **Naya: Settings screen** (design 17, light + dark): naam, awaaz, wake phrase, behaviour switches, theme, aur **Check for updates** (OTA): "dhoond raha hai / naya update mil gaya / app up to date hai / error". Version, versionCode, runtime, channel aur update id bhi dikhte hain. "Naya APK (GitHub Releases)" link. Home par ⚙️ button.
+- **Version 0.1.2** (versionCode 3). **Tests:** 70 se 120 ✅, typecheck ✅.
+
+### 📘 Seekho: Accessibility service config plugin se
+- **Files:** `app/plugins/withAwaazAccessibility.js`, `app/modules/awaaz-accessibility/`
+- **Concept:** `android/` folder repo mein nahi (Expo prebuild har build par banata hai), is liye native cheezein config plugin likhta hai: Kotlin class, `res/xml` config aur manifest ka `<service>`. Android sirf woh apps Accessibility list mein dikhata hai jin ka service `BIND_ACCESSIBILITY_SERVICE` se protected ho aur `android.accessibilityservice` meta-data ho.
+```xml
+<service android:name="com.aqeel.awaaz.accessibility.AwaazAccessibilityService"
+         android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" android:exported="true">
+  <intent-filter><action android:name="android.accessibilityservice.AccessibilityService"/></intent-filter>
+  <meta-data android:name="android.accessibilityservice" android:resource="@xml/awaaz_accessibility_service"/>
+</service>
+```
+
+### 📘 Seekho: Urdu, Hindi, English likhai ko milana (wake phrase)
+- **File:** `app/src/voice/wakeMatch.ts`
+- **Concept:** ur-PK recognizer "ہے جگنو" likhta hai, hi-IN "हे जुगनू", en-IN "hey jugnu". Pehle sab ko Latin banate hain, phir vowels aur w/v/y/h hata kar "skeleton" milate hain (Urdu mein zer-zabar likhe nahi jate): "Jugnu" → `jgn`, "جگنو" → `jgn`. Saath mein edit distance.
+
+### 📘 Seekho: OTA update vs naya APK
+- **Files:** `app/src/updates/updates.ts`, `docs/updates.md`
+- **Concept:** `runtimeVersion` = app version. JS/UI ki tabdeeli `eas update --channel production` se seedha phone tak (APK dobara nahi). Native tabdeeli (naya library, permission, service) par version barhao aur naya APK release karo.
 
 ## ✅ Din 2 mukammal: Onboarding screens (2026-12-20)
 

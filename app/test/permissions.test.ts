@@ -54,3 +54,24 @@ it('does nothing off Android', async () => {
   jest.replaceProperty(Platform, 'OS', 'ios');
   expect(await requestPermission('microphone')).toBe('unknown');
 });
+
+describe('Accessibility row reads the native service state', () => {
+  const load = (enabled: boolean | null) => {
+    let mod: typeof import('../src/onboarding/permissions') | undefined;
+    jest.isolateModules(() => {
+      jest.doMock('../modules/awaaz-accessibility', () => ({ isAwaazServiceEnabled: () => enabled }));
+      mod = require('../src/onboarding/permissions');
+    });
+    return mod!;
+  };
+  afterEach(() => jest.dontMock('../modules/awaaz-accessibility'));
+
+  it.each([
+    [true, 'granted'],
+    [false, 'denied'],
+    [null, 'unknown'],
+  ])('service enabled=%s → %s', async (enabled, status) => {
+    const { checkPermission } = load(enabled);
+    expect(await checkPermission('accessibility')).toBe(status);
+  });
+});

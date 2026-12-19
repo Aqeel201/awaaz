@@ -1,5 +1,6 @@
 import { Linking, PermissionsAndroid, Platform, type Permission } from 'react-native';
 
+import { isAwaazServiceEnabled } from '../../modules/awaaz-accessibility';
 import { PERMISSIONS, emptyPermissions, type PermissionKey, type PermissionMap, type PermissionStatus } from './model';
 
 const P = PermissionsAndroid.PERMISSIONS;
@@ -26,7 +27,11 @@ function applies(perm: Permission): boolean {
 
 export async function checkPermission(key: PermissionKey): Promise<PermissionStatus> {
   if (Platform.OS !== 'android') return 'unknown';
-  if (!needsRuntime(key)) return 'unknown'; // needs a native check (Day 9 accessibility service)
+  if (!needsRuntime(key)) {
+    // Native check (modules/awaaz-accessibility): is the Awaaz service turned on in Android settings?
+    const on = isAwaazServiceEnabled();
+    return on === null ? 'unknown' : on ? 'granted' : 'denied';
+  }
   const perms = ANDROID_PERMISSIONS[key].filter(applies);
   if (perms.length === 0) return 'granted';
   const results = await Promise.all(perms.map(p => PermissionsAndroid.check(p)));
