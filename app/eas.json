@@ -10,7 +10,8 @@
       "android": {
         "buildType": "apk",
         "credentialsSource": "local"
-      }
+      },
+      "environment": "preview"
     },
     "production": {
       "distribution": "internal",
@@ -18,7 +19,8 @@
       "android": {
         "buildType": "apk",
         "credentialsSource": "local"
-      }
+      },
+      "environment": "production"
     }
   },
   "submit": {

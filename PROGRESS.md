@@ -1,6 +1,11 @@
 # Awaaz — Progress (live)
 
-_Last update: 2026-12-19 · branch `feat/2026-12-19-foundation` → `main`_
+_Last update: 2026-12-19 · branch `feat/2026-12-19-eas-build` → `main`_
+
+## ✅ EAS Build: pehla APK Expo par (2026-12-19)
+
+- GitHub Actions billing ki wajah se band hai, is liye APK ab **Expo EAS Build** (free plan) par banta hai. Naya EAS project `@skarduride-team/awaaz` (SkarduRide projects ko haath nahi lagaya).
+- `app/eas.json`: `preview` aur `production` dono profile **APK** banate hain; signing wahi Awaaz release key (local `credentials.json`, repo mein nahi). `expo-updates` bhi laga diya (channel `production`, runtimeVersion = app version). Tafseel: `docs/EAS_BUILD.md`.
 
 ## ✅ Din 1 mukammal: buniyad (repo, CI, signing key, design system, Orb)
 
