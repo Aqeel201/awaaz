@@ -3,6 +3,8 @@
 All notable changes to Awaaz. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
+### Changed
+- Test OTA #1 (JS only, update `01a29032-07e1-78b5-a355-708512947ace` on channel `production`, runtime 0.1.2): Settings about line shows "(OTA update #1 ✓)".
 
 ## [0.1.2] - 2026-12-20 (Day 2 fixes)
 ### Fixed

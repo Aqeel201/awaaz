@@ -8,7 +8,9 @@ _Last update: 2026-12-20 · branch `fix/2026-12-20-day2-feedback` → `main`_
 - **Awaaz ka sample nahi bajta tha:** ab play dabane par phone ka Text-to-Speech asal mein bolta hai. Har awaaz ki apni pitch/raftaar aur jahan mumkin ho alag installed voice (Urdu → Hindi → English-India). TTS engine na ho to saaf message aur TTS settings ka button.
 - **Bolne par kuch sunai nahi deta tha:** wake-word training ab asal speech recognition se (Android SpeechRecognizer, ur-PK → hi-IN → en-IN). Jo bolte hain woh live likha aata hai; take tab ginti hoti hai jab naam ("Hey Jugnu") taqreeban sun liya jaye. Urdu, Hindi aur English likhai teeno samajhta hai.
 - **Naya: Settings screen** (design 17, light + dark): naam, awaaz, wake phrase, behaviour switches, theme, aur **Check for updates** (OTA): "dhoond raha hai / naya update mil gaya / app up to date hai / error". Version, versionCode, runtime, channel aur update id bhi dikhte hain. "Naya APK (GitHub Releases)" link. Home par ⚙️ button.
-- **Version 0.1.2** (versionCode 3). **Tests:** 70 se 120 ✅, typecheck ✅.
+- **Version 0.1.2** (versionCode 3). **Tests:** 70 se 121 ✅, typecheck ✅, GitHub CI green (PR #4, #5).
+- **Release:** [Awaaz 0.1.2 (Day 2 fixes)](https://github.com/Aqeel201/awaaz/releases/tag/day2-fix-2026-12-20), APK: [Awaaz-0.1.2-day2-fix.apk](https://github.com/Aqeel201/awaaz/releases/download/day2-fix-2026-12-20/Awaaz-0.1.2-day2-fix.apk) (signature ✅ A0:D4:32:1F…87:1B).
+- **Pehla OTA update** (channel production): update id `01a29032-07e1-78b5-a355-708512947ace`. 0.1.2 APK install kar ke app 2 dafa kholein (ya Settings → Check for updates): Settings ke neeche "(OTA update #1 ✓)" nazar aayega aur Update ID yahi hoga.
 
 ### 📘 Seekho: Accessibility service config plugin se
 - **Files:** `app/plugins/withAwaazAccessibility.js`, `app/modules/awaaz-accessibility/`
