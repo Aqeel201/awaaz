@@ -1,7 +1,7 @@
 # Android APK with Expo EAS Build
 
-GitHub Actions is currently unavailable for this repo (account billing lock), so signed APKs are
-built on **Expo EAS Build** (free plan, free queue).
+Signed APKs can be built on **Expo EAS Build** (free plan, free queue). This was set up while GitHub Actions
+was locked for billing; the tag-based GitHub workflow (`android-apk.yml`) still exists as the other route.
 
 | | |
 |---|---|
@@ -10,6 +10,7 @@ built on **Expo EAS Build** (free plan, free queue).
 | Owner | Expo organization `skarduride-team` (`owner` in `app/app.json`) |
 | Config | `app/eas.json` |
 | Output | APK (`android.buildType: "apk"`) for both `preview` and `production` |
+| First build | [9f79d365](https://expo.dev/accounts/skarduride-team/projects/awaaz/builds/9f79d365-8e3e-4aed-9913-28ca5a118bc9) — 0.1.0 (versionCode 1), signature verified |
 | Signing | Awaaz release key (alias `awaaz`), SHA-256 `A0:D4:32:1F:…:87:1B` (see [SIGNING.md](SIGNING.md)) |
 
 ## Profiles (`app/eas.json`)
@@ -50,9 +51,9 @@ with the `.apk` artifact.
 Check the signature after downloading:
 ```bash
 apksigner verify --print-certs awaaz.apk | grep SHA-256
-# or
-keytool -printcert -jarfile awaaz.apk | grep SHA256
 ```
+The APK is signed with the **v2 scheme only** (minSdk 24+, no v1/JAR signature), so
+`keytool -printcert -jarfile` prints nothing; use `apksigner` (Android build-tools) or Google's `apksig` library.
 It must print `A0:D4:32:1F:08:BF:48:AD:B9:A9:1C:15:80:B0:DA:64:5D:9C:15:2C:F1:80:B9:78:45:6D:FD:85:38:A9:87:1B`.
 
 ## Over-the-air updates (expo-updates)
@@ -65,6 +66,10 @@ eas update --channel production --message "..."
 A native change (new native module, permissions, SDK upgrade) still needs a new APK and a version bump.
 
 ## Notes
+- The free EAS worker (4 vCPU / 15 GB) ran out of memory compiling Skia's C++ at full parallelism.
+  `eas.json` sets `GRADLE_OPTS` (Xmx3g, no parallel, 2 workers) and `plugins/withAndroidBuildTweaks.js`
+  adds `org.gradle.workers.max=2` / `org.gradle.parallel=false` only when `EAS_BUILD=true`. A build takes ~25 min.
+- `package-lock.json` must be in sync for `npm ci` on the builder (npm 10.9); after adding packages, run `npm install` and commit the lock.
 - The `withReleaseSigning` plugin only applies when `AWAAZ_STORE_FILE` is set (local / GitHub builds);
   on EAS the keystore from `credentials.json` is injected by EAS itself.
 - GitHub releases / tags are not created by EAS. `v0.1.0` is tagged later, after all MVP screens.
