@@ -1,0 +1,9 @@
+.DS_Store
+node_modules/
+# Signing material must never be committed (see docs/SIGNING.md)
+*.jks
+*.keystore
+*.p12
+*.pem
+keystore.properties
+*signing-info*.txt
