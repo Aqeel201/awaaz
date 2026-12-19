@@ -2,12 +2,15 @@
   "expo": {
     "name": "Awaaz",
     "slug": "awaaz",
+    "owner": "skarduride-team",
     "scheme": "awaaz",
     "version": "0.1.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "userInterfaceStyle": "automatic",
-    "platforms": ["android"],
+    "platforms": [
+      "android"
+    ],
     "android": {
       "package": "com.aqeel.awaaz",
       "versionCode": 1,
@@ -41,6 +44,18 @@
     ],
     "experiments": {
       "typedRoutes": false
+    },
+    "extra": {
+      "eas": {
+        "projectId": "a58c875d-8f88-440c-b410-09b41a78fee1"
+      }
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/a58c875d-8f88-440c-b410-09b41a78fee1",
+      "fallbackToCacheTimeout": 0
     }
   }
 }
