@@ -38,3 +38,8 @@ it('has Roman Urdu text for each state', () => {
   expect(PHASE_TEXT.uptodate).toMatch(/up to date hai/);
   expect(PHASE_TEXT.error).toMatch(/nahi ho saka/);
 });
+
+it('about text carries the first OTA marker', () => {
+  const { ABOUT_TEXT } = jest.requireActual('../src/updates/updates');
+  expect(ABOUT_TEXT).toMatch(/OTA update #1/);
+});
