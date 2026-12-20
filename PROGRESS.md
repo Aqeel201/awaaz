@@ -7,7 +7,7 @@ _Last update: 2026-12-20 · branch `fix/2026-12-20-tts-fallback` → `main`_
 - **Masla:** Infinix/Tecno (XOS) phone par har play button "Text-to-Speech engine nahi mila" dikhata tha aur awaaz nahi aati thi.
 - **Wajah:** sample sirf aik dafa aik khaas voice + `ur-PK` zabaan se bola jata tha. Android par expo-speech sirf `ur` jaisa chhota code samajhta hai (`ur-PK` phone ki default zabaan ban jati thi), aur Urdu voice na ho ya network voice download na ho to engine error de deta tha.
 - **Hal:** ab bolne ki kai koshishein: (1) chuni hui voice, (2) sirf zabaan `ur` → `hi` → `en`, (3) phone ki default awaaz Roman Urdu line ke saath. Har koshish 2.5 second tak shuru hone ka intezar karti hai. Laal error sirf tab jab koi koshish kamyab na ho; English/default awaaz mein bole to halka sa grey note aur TTS settings ka link. Voices ki list ~2 second mein 3 dafa padhte hain (Android engine dheere jagta hai).
-- **Tests:** 121 se 131 ✅, typecheck ✅. Sirf JS: naya APK nahi chahiye, OTA se aayega (runtime 0.1.2). Settings ke neeche "(OTA update #2 ✓)".
+- **Tests:** 121 se 131 ✅, typecheck ✅. Sirf JS: naya APK nahi chahiye, OTA se aayega (runtime 0.1.2). Update id `01a291ba-cbf6-7d40-9925-c3069373bff0` (channel production). 0.1.2 APK wali app 2 dafa kholein (ya Settings → Check for updates): Settings ke neeche "(OTA update #2 ✓)" aur yahi Update ID.
 
 ### 📘 Seekho: Fallback chain (aik ke baad doosri koshish)
 ```ts
