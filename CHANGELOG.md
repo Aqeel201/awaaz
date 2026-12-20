@@ -2,6 +2,14 @@
 
 All notable changes to Awaaz. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [SemVer](https://semver.org/).
 
+## Unreleased (OTA #3, Day 3, runtime 0.1.2)
+### Added
+- Screens 08–13, 15, 19 (light + dark): Home, Listening, Thinking, Confirm sheet, Done, Chat history, Routines, Offline.
+- Chat history store, routines on/off (saved on phone), internet check, demo voice flow.
+- Icons: menu, keyboard, stop, x, search, more, plus, wa, sun, home, moon, book, cloud, undo, open.
+### Changed
+- send / edit icons now match the design.
+
 ## [Unreleased]
 ### Fixed
 - **Voice samples on phones where TTS "wasn't found" (OTA update #2 `01a291ba-cbf6-7d40-9925-c3069373bff0`, JS only, runtime 0.1.2):** every play button on the voice chooser showed "Phone mein Text-to-Speech engine nahi mila" on some phones (seen on Infinix/Tecno, XOS). Cause: the sample was spoken once with a planned voice id and an `ur-PK` language; expo-speech on Android only accepts a bare language code (`ur-PK` silently became the phone default), and a network/undownloaded voice or a missing Urdu voice made the engine error, so the screen showed the error. `src/voice/tts.ts` now speaks through a fallback chain: planned voice + language → language only (`ur` → `hi` → `en`, those the engine has voices for) → engine default with the Roman Urdu line. An attempt moves on when it errors or does not start within 2.5 s (`onStart` or `isSpeakingAsync`). The red error shows only when every attempt fails; speaking in English / the default voice shows a soft grey note with a TTS settings link. The voice list is read up to 3 times over ~2 s because Android binds the TTS engine lazily. Settings → Awaaz (voice) opens the same screen, so it gets the fix too.

@@ -27,7 +27,22 @@ export type IconName =
   | 'palette'
   | 'bubble'
   | 'download'
-  | 'settings';
+  | 'settings'
+  | 'menu'
+  | 'keyboard'
+  | 'stop'
+  | 'x'
+  | 'search'
+  | 'more'
+  | 'plus'
+  | 'wa'
+  | 'sun'
+  | 'home'
+  | 'moon'
+  | 'book'
+  | 'cloud'
+  | 'undo'
+  | 'open';
 
 interface Props {
   name: IconName;
@@ -58,8 +73,8 @@ export function Icon({ name, size = 24, color, strokeWidth = 1.8 }: Props) {
           <Rect x={13.5} y={13.5} width={7} height={7} rx={2} {...common} />
         </>
       )}
-      {name === 'send' && <Path d="M21 3L10 14M21 3l-7 18-4-7-7-4z" {...common} />}
-      {name === 'edit' && <Path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4" {...common} />}
+      {name === 'send' && <Path d="M21 3L10.5 13.5M21 3l-6.5 18-4-7.5-7.5-4z" {...common} />}
+      {name === 'edit' && <Path d="M13 20.5h7.5M16.5 3.6a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4z" {...common} />}
       {name === 'volume' && <Path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11" {...common} />}
       {name === 'phone' && (
         <Path d="M21 16.4v2.9a1.9 1.9 0 0 1-2.1 1.9 18.8 18.8 0 0 1-8.2-2.9 18.5 18.5 0 0 1-5.7-5.7A18.8 18.8 0 0 1 2.1 4.3 1.9 1.9 0 0 1 4 2.2h2.9a1.9 1.9 0 0 1 1.9 1.6c.1.9.4 1.8.7 2.7a1.9 1.9 0 0 1-.4 2L7.9 9.7a15.2 15.2 0 0 0 5.7 5.7l1.2-1.2a1.9 1.9 0 0 1 2-.4c.9.3 1.8.6 2.7.7a1.9 1.9 0 0 1 1.5 1.9z" {...common} />
@@ -129,6 +144,48 @@ export function Icon({ name, size = 24, color, strokeWidth = 1.8 }: Props) {
       )}
       {name === 'wifioff' && (
         <Path d="M3 3l18 18M8.6 16.4a5 5 0 0 1 6.5-.3M5.2 12.9a10 10 0 0 1 4.6-2.6M18.8 12.9a10 10 0 0 0-2.4-1.7M2 8.8a15 15 0 0 1 4-2.6M22 8.8a15 15 0 0 0-11.5-3.9M12 20h.01" {...common} />
+      )}
+      {name === 'menu' && <Path d="M4 7h16M4 12h11M4 17h16" {...common} />}
+      {name === 'keyboard' && (
+        <>
+          <Rect x={2.5} y={5.5} width={19} height={13} rx={2.5} {...common} />
+          <Path d="M6.5 9.5h.01M10 9.5h.01M14 9.5h.01M17.5 9.5h.01M7.5 14.5h9" {...common} />
+        </>
+      )}
+      {name === 'stop' && <Rect x={7} y={7} width={10} height={10} rx={2.5} {...common} />}
+      {name === 'x' && <Path d="M6 6l12 12M18 6L6 18" {...common} />}
+      {name === 'search' && (
+        <>
+          <Circle cx={11} cy={11} r={6.5} {...common} />
+          <Path d="M20.5 20.5l-4.8-4.8" {...common} />
+        </>
+      )}
+      {name === 'more' && <Path d="M6 12h.01M12 12h.01M18 12h.01" {...common} />}
+      {name === 'plus' && <Path d="M12 5v14M5 12h14" {...common} />}
+      {name === 'wa' && (
+        <>
+          <Path d="M20.5 11.6a8.3 8.3 0 0 1-12.3 7.3L3.5 20.5l1.6-4.6a8.3 8.3 0 1 1 15.4-4.3z" {...common} />
+          <Path d="M9 8.6c0 3.3 2.9 6.3 6.3 6.4l1.1-1.4-1.9-1-1 .8a4.6 4.6 0 0 1-2.6-2.6l.8-1-1-1.9z" {...common} />
+        </>
+      )}
+      {name === 'sun' && (
+        <>
+          <Circle cx={12} cy={12} r={4} {...common} />
+          <Path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" {...common} />
+        </>
+      )}
+      {name === 'home' && <Path d="M3.5 10.5L12 3.5l8.5 7M5.5 9v11.5h13V9M10 20.5v-6h4v6" {...common} />}
+      {name === 'moon' && <Path d="M20.5 13.2A8.5 8.5 0 1 1 10.8 3.5a6.6 6.6 0 0 0 9.7 9.7z" {...common} />}
+      {name === 'book' && (
+        <>
+          <Path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z" {...common} />
+          <Path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z" {...common} />
+        </>
+      )}
+      {name === 'cloud' && <Path d="M7 18.5a4.5 4.5 0 0 1-.6-9 6 6 0 0 1 11.6 1.5 3.8 3.8 0 0 1-.5 7.5z" {...common} />}
+      {name === 'undo' && <Path d="M9 14L4.5 9.5 9 5M4.5 9.5H15a5 5 0 0 1 0 10h-3" {...common} />}
+      {name === 'open' && (
+        <Path d="M14 3.5h6.5V10M10.5 13.5l10-10M20.5 14v5a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19V5A1.5 1.5 0 0 1 5 3.5h5" {...common} />
       )}
     </Svg>
   );

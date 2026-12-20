@@ -2,6 +2,26 @@
 
 _Last update: 2026-12-20 · branch `fix/2026-12-20-tts-fallback` → `main`_
 
+## ✅ Din 3 mukammal: Main screens (2026-12-21, OTA #3)
+
+- **Home (08):** "Salaam, Aqeel", orb (tap = sunna shuru), hint pill, "Aaj try karein" suggestions, mode switch. Light + dark.
+- **Listening (09) → Thinking (10) → Confirm (11) → Done (12):** live transcript (naya lafz grey), 3 steps ek ek kar ke tick, confirm sheet ("Bhej doon?" — bina "Haan" ke kuch nahi bhejta), Done mein receipt + "Undo · 5s" + "Aur kuch?".
+- **Chat (13):** din ka separator, aap ki baat (waveform ke saath), Awaaz ke action cards, composer (likhein ya mic). Har mukammal kaam chat history mein likha jata hai.
+- **Routines (15):** 4 routines on/off switch (phone mein save). **Offline (19):** internet na ho to "kya ab bhi ho sakta hai" + Dobara koshish + Wi-Fi settings.
+- **Demo hai (asli awaaz Din 4):** phrase abhi demo (Ali ko WhatsApp / Ammi ko call / kal ka mausam). Edit, Search, Naya routine par saaf message ke kis din aayega.
+- **Tests:** 131 se 196 ✅, typecheck ✅. Sirf JS, naya APK nahi: OTA (runtime 0.1.2).
+
+### 📘 Seekho: SVG baseline se text lagana
+- **File:** `app/src/components/main.tsx` (`DText`)
+- **Concept:** design mein text `y` = baseline deta hai, React Native top maangta hai. `textTop(baseline, size, lineHeight)` font ke ascent/descent se top nikalta hai, phir `f.y()` phone ke size par scale karta hai. Isi liye 390×844 par design se 1:1 milta hai.
+```tsx
+<DText f={f} x={195} y={150} size={30} weight={800} color={colors.text} align="center">Salaam, Aqeel</DText>
+```
+
+### 📘 Seekho: demo flow ko asli se badalna aasan rakhna
+- **File:** `app/src/flow/model.ts`
+- **Concept:** screens sirf `DemoAction` padhti hain (phrase, steps, confirm, done). Din 4 mein STT/intent parser isi shape ko bharega, screens badalni nahi paregi.
+
 ## 🔊 OTA update #2: awaaz ke sample ka fix (2026-12-20)
 
 - **Masla:** Infinix/Tecno (XOS) phone par har play button "Text-to-Speech engine nahi mila" dikhata tha aur awaaz nahi aati thi.

@@ -1,63 +1,67 @@
-import { Link } from 'expo-router';
-import { useState } from 'react';
+import { useRouter } from 'expo-router';
 import { Pressable, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Chip, Icon, ModeSwitch, Orb, Text, type OrbState } from '../../src/components';
+import { Icon, ModeSwitch } from '../../src/components';
+import { AppHeader, DText, DesignOrb, FloatCard, SuggestChip } from '../../src/components/main';
+import { ScreenBackground } from '../../src/components/onboarding';
+import { OWNER_NAME, setCurrentAction, type ActionKind } from '../../src/flow/model';
+import { useDesignFrame } from '../../src/layout';
+import { wakePhrase, useOnboarding } from '../../src/onboarding';
 import { useTheme } from '../../src/theme';
 
-/** Awaaz home (Day 1 placeholder: real screen 08 comes on Day 2). Tap the orb to preview states. */
+/** Screen 08: Awaaz home (idle). Tap the orb, the hint pill or a suggestion to start listening. */
 export default function Home() {
-  const { colors, spacing } = useTheme();
-  const order: OrbState[] = ['idle', 'listening', 'thinking', 'done'];
-  const [state, setState] = useState<OrbState>('idle');
+  const router = useRouter();
+  const f = useDesignFrame();
+  const { colors } = useTheme();
+  const { name } = useOnboarding(); // the assistant's name (wake phrase)
+
+  const listen = (kind: ActionKind = 'whatsapp') => {
+    setCurrentAction(kind);
+    router.push('/listening');
+  };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top']}>
-      <View style={{ flex: 1, paddingHorizontal: spacing.lg, paddingTop: spacing.xl }}>
-        <Link href="/settings" asChild>
-          <Pressable
-            testID="btn-settings"
-            accessibilityRole="button"
-            accessibilityLabel="Settings"
-            hitSlop={8}
-            style={{ position: 'absolute', right: spacing.lg, top: spacing.md, width: 40, height: 40, borderRadius: 20, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', zIndex: 2 }}
-          >
-            <Icon name="settings" size={20} color={colors.text} />
-          </Pressable>
-        </Link>
-        <Text variant="overline" color="text3">
-          ASSISTANT
-        </Text>
-        <Text variant="display">Salaam!</Text>
-        <Text variant="body" color="text2">
+    <ScreenBackground>
+      <View style={{ flex: 1 }} testID="home-screen">
+        <AppHeader f={f} />
+        <DText f={f} x={195} y={150} size={30} weight={800} color={colors.text} align="center" w={350} lh={38} testID="greeting-title">
+          {`Salaam, ${OWNER_NAME}`}
+        </DText>
+        <DText f={f} x={195} y={178} size={15.5} weight={500} color={colors.text2} align="center" w={350} lh={22} testID="greeting-subtitle">
           Boliye, main haazir hoon
-        </Text>
+        </DText>
+
         <Pressable
           testID="home-orb"
           accessibilityRole="button"
-          accessibilityLabel="Orb"
-          onPress={() => setState(s => order[(order.indexOf(s) + 1) % order.length])}
-          style={{ alignItems: 'center', marginVertical: spacing.xl }}
-        >
-          <Orb state={state} size={260} />
+          accessibilityLabel="Orb: bolne ke liye dabayein"
+          onPress={() => listen()}
+          style={{ position: 'absolute', left: f.x(195 - 140), top: f.y(372 - 140), width: f.x(280), height: 280 * f.ky, borderRadius: 140 * f.kx }}
+        />
+        <DesignOrb f={f} cx={195} cy={372} body={112} state="idle" testID="home-orb-art" />
+
+        <Pressable testID="hint-pill" accessibilityRole="button" accessibilityLabel={`Tap karein ya “${wakePhrase(name)}” boliye`} onPress={() => listen()}>
+          <FloatCard f={f} x={62.9} y={540} w={264.3} h={40} rx={20}>
+            <View style={{ position: 'absolute', left: 14 * f.kx - 1, top: 10 * f.ky - 1 }}>
+              <Icon name="mic" size={19} color={colors.accent} strokeWidth={2} />
+            </View>
+          </FloatCard>
+          <DText f={f} x={102.9} y={565} size={13.5} weight={600} color={colors.text} testID="hint-label">
+            {`Tap karein ya “${wakePhrase(name)}” boliye`}
+          </DText>
         </Pressable>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginBottom: spacing.lg }}>
-          <Chip icon="phone" label="“Ammi ko call lagao”" />
-          <Chip label="“Alarm 6 baje”" />
+
+        <DText f={f} x={20} y={620} size={12.5} weight={700} color={colors.text3} testID="suggest-heading">
+          Aaj try karein
+        </DText>
+        <SuggestChip f={f} x={20} y={632} w={178.4} icon="phone" label="“Ammi ko call lagao”" testID="suggest-call" onPress={() => listen('call')} />
+        <SuggestChip f={f} x={206.4} y={632} w={162.5} icon="cloud" label="“Kal ka mausam?”" testID="suggest-weather" onPress={() => listen('weather')} />
+
+        <View style={{ position: 'absolute', left: f.x(20), top: f.y(682), width: f.x(350) }}>
+          <ModeSwitch />
         </View>
-        <ModeSwitch />
-        <Link href="/dev" style={{ marginTop: spacing.md, alignSelf: 'center' }}>
-          <Text variant="caption" color="text3">
-            Dev: orb states →
-          </Text>
-        </Link>
-        <Link href="/splash" style={{ marginTop: spacing.xs, alignSelf: 'center' }}>
-          <Text variant="caption" color="text3">
-            Dev: onboarding dobara dekhein →
-          </Text>
-        </Link>
       </View>
-    </SafeAreaView>
+    </ScreenBackground>
   );
 }
