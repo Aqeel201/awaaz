@@ -9,7 +9,7 @@ import * as Updates from 'expo-updates';
 export const RELEASES_URL = 'https://github.com/Aqeel201/awaaz/releases';
 
 /** Short line under the app info; also the string the first test OTA changed. */
-export const ABOUT_TEXT = 'Awaaz: Urdu, Hindi aur Roman Urdu mein bol kar phone chalayein. Skardu se, mohabbat ke saath. (OTA update #1 ✓)';
+export const ABOUT_TEXT = 'Awaaz: Urdu, Hindi aur Roman Urdu mein bol kar phone chalayein. Skardu se, mohabbat ke saath. (OTA update #2 ✓)';
 
 export type UpdatePhase = 'idle' | 'checking' | 'downloading' | 'ready' | 'uptodate' | 'disabled' | 'error';
 

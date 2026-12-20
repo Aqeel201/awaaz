@@ -5,9 +5,28 @@
 - Language preference: `ur-PK → ur-IN → hi-IN → en-IN → en-*`. Local voices before network voices.
 - Each Awaaz voice has its own pitch/rate (`VOICES` in `onboarding/model.ts`) and, when the phone has several
   voices in the best language, a different installed voice (round-robin): Zara, Hamza, Noor and Rehan sound different.
-- Sample line per voice in the script the TTS voice reads best: Urdu script (ur), Devanagari (hi) or Roman Urdu (en).
-- No TTS engine / speech error / no start within 4 s → message "Phone mein Text-to-Speech engine nahi mila…" with a
-  button that opens Android's TTS settings.
+- Sample line per voice in the script the TTS voice reads best: Urdu script (ur), Devanagari (hi) or Roman Urdu (en / engine default).
+
+### Fallback chain (`playSample` → `buildAttempts` + `speakWithFallback`)
+Some phones (seen on Infinix/Tecno with XOS) have no Urdu voice, only network voices that are not downloaded, or a
+non-Google engine. Speaking once with one voice + language then failed on every play button. Now:
+
+1. **Planned voice + its language** (only when an installed voice was found).
+2. **Language only, no voice id:** `ur` → `hi` → `en`, only languages with an installed voice (all three when the voice list is empty).
+   expo-speech on Android passes the language to `Locale.Builder.setLanguage`, which accepts only a bare code: `ur-PK`
+   is rejected and silently becomes the phone's default locale. So the chain `ur-PK → ur-IN → hi-IN → en-IN → en-US` is sent as `ur → hi → en`.
+3. **Engine default** (no language, no voice) with the Roman Urdu line.
+
+An attempt succeeds when `onStart` fires or `Speech.isSpeakingAsync()` is true (polled every 400 ms). It moves on when
+`onError` fires, it finishes without starting, or nothing starts within **2.5 s** (`Speech.stop()` clears the queue before
+the next one). After a start the attempt counts as done after 30 s at most if the engine never reports the end.
+A new tap or `stopSpeaking()` cancels the chain.
+
+- `getAvailableVoicesAsync()` is read up to **3 times over ~2 s** (empty list or error → retry), because Android binds the TTS engine lazily. A non-empty list is cached.
+- UI (screen 06, also opened from Settings → Awaaz (voice)): the red message "Phone mein Text-to-Speech engine nahi mila…" + TTS settings
+  button only when **every** attempt failed. Spoken in English / the engine default → soft grey note
+  "Urdu/Hindi awaaz phone mein nahi mili, is liye doosri awaaz mein suna rahe hain…" with the same settings link.
+- Better voices: Settings → Text-to-speech → "Speech Services by Google" as engine, then install the Urdu or Hindi voice data.
 
 ## Speech recognition (wake-word training, screen 07)
 - `app/src/voice/stt.ts`, `useWakeTraining.ts`, library **expo-speech-recognition** (Android `SpeechRecognizer`, free, no key;

@@ -120,20 +120,33 @@ export function planVoice(id: VoiceId, installed: TtsVoice[]): VoicePlan {
 
 let cache: TtsVoice[] | null = null;
 
-/** Installed voices (cached). Android's engine may still be starting, so an empty list is retried once. */
-export async function installedVoices(retryDelayMs = 600): Promise<TtsVoice[]> {
+/** How often the voice list is read while Android's TTS engine is still binding (it binds lazily). */
+export const VOICE_LIST_TRIES = 3;
+export const VOICE_LIST_DELAY_MS = 800;
+
+const sleep = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
+
+/**
+ * Installed voices (cached once non-empty). Android's engine binds lazily, so an empty list
+ * (or an error) is retried: VOICE_LIST_TRIES reads over ~2 s.
+ */
+export async function installedVoices(retryDelayMs = VOICE_LIST_DELAY_MS, tries = VOICE_LIST_TRIES): Promise<TtsVoice[]> {
   if (cache && cache.length) return cache;
-  try {
-    let list = (await Speech.getAvailableVoicesAsync()) as TtsVoice[];
-    if (!list.length && retryDelayMs > 0) {
-      await new Promise(r => setTimeout(r, retryDelayMs));
-      list = (await Speech.getAvailableVoicesAsync()) as TtsVoice[];
+  let list: TtsVoice[] = [];
+  for (let i = 0; i < Math.max(1, tries); i++) {
+    if (i > 0) {
+      if (retryDelayMs <= 0) break;
+      await sleep(retryDelayMs);
     }
-    cache = list;
-    return list;
-  } catch {
-    return [];
+    try {
+      list = ((await Speech.getAvailableVoicesAsync()) as TtsVoice[]) ?? [];
+    } catch {
+      list = [];
+    }
+    if (list.length) break;
   }
+  if (list.length) cache = list;
+  return list;
 }
 
 /** Tests only. */
@@ -143,43 +156,200 @@ export const __resetVoiceCache = () => {
 
 export type SampleOutcome = 'done' | 'stopped' | 'error';
 
-export interface PlayHandlers {
-  onStart?: () => void;
-  onEnd?: (outcome: SampleOutcome, error?: string) => void;
+/** One way of asking the engine to speak. */
+export interface SpeakAttempt {
+  /** Bare language code passed to the engine ('ur', 'hi', 'en'), or undefined → engine/phone default. */
+  language?: string;
+  /** Installed voice identifier, or undefined → the engine picks for `language`. */
+  voice?: string;
+  text: string;
+  script: SampleScript;
+  /** Why this attempt exists: the planned voice, a language-only fallback, or the engine default. */
+  kind: 'planned' | 'language' | 'default';
 }
 
-/** Message shown when the phone cannot speak at all. */
-export const NO_TTS_MESSAGE = 'Phone mein Text-to-Speech engine nahi mila. Settings → Text-to-speech mein "Speech Services by Google" install/select karein.';
+export interface SpeakInfo {
+  attempt: SpeakAttempt;
+  /** 0 = first attempt. */
+  index: number;
+  /** True when Awaaz spoke, but not in Urdu or Hindi (English or the phone default). */
+  fallback: boolean;
+}
 
-/** Speak one voice's sample. Calls onEnd once with how it finished. */
+export interface PlayHandlers {
+  onStart?: (info: SpeakInfo) => void;
+  /** Called once. `info` is set when something was spoken (or is being spoken). */
+  onEnd?: (outcome: SampleOutcome, error?: string, info?: SpeakInfo) => void;
+}
+
+/** Message shown when the phone cannot speak at all (every attempt failed). */
+export const NO_TTS_MESSAGE = 'Phone mein Text-to-Speech engine nahi mila. Settings → Text-to-speech mein "Speech Services by Google" install/select karein.';
+/** Softer note when Awaaz could only speak in English / the phone's default voice. */
+export const FALLBACK_TTS_MESSAGE =
+  'Urdu/Hindi awaaz phone mein nahi mili, is liye doosri awaaz mein suna rahe hain. Behtar awaaz ke liye TTS settings mein "Speech Services by Google" aur Urdu/Hindi voice install karein.';
+
+/**
+ * Fallback languages, best first. expo-speech on Android only honours a bare language code
+ * (Locale.Builder.setLanguage rejects "ur-PK" and silently uses the phone default), so the
+ * chain ur-PK → ur-IN → hi-IN → en-IN → en-US is tried as ur → hi → en.
+ */
+export const FALLBACK_LANGS = ['ur', 'hi', 'en'] as const;
+
+const base = (l: string) => norm(l).split('-')[0];
+
+/**
+ * The attempts for one Awaaz voice, in order:
+ *  1. the planned voice + its language (only when an installed voice was found),
+ *  2. language only (no voice id) for each fallback language the engine is likely to accept
+ *     (those with an installed voice; all of them when the voice list is empty),
+ *  3. the engine default (no language, no voice) with the Roman Urdu line.
+ */
+export function buildAttempts(id: VoiceId, installed: TtsVoice[]): SpeakAttempt[] {
+  const plan = planVoice(id, installed);
+  const attempts: SpeakAttempt[] = [];
+  if (plan.ttsVoice) {
+    attempts.push({ kind: 'planned', voice: plan.ttsVoice, language: base(plan.language), text: plan.text, script: plan.script });
+  }
+  const bases = new Set(installed.map(v => base(v.language)));
+  const langs = FALLBACK_LANGS.filter(l => !installed.length || bases.has(l));
+  for (const l of langs) {
+    const script = scriptFor(l);
+    attempts.push({ kind: 'language', language: l, text: SAMPLES[plan.voiceId][script], script });
+  }
+  attempts.push({ kind: 'default', text: SAMPLES[plan.voiceId].roman, script: 'roman' });
+  return attempts;
+}
+
+/** No onStart (or isSpeaking) within this time → try the next attempt. */
+export const ATTEMPT_START_MS = 2500;
+/** How often isSpeakingAsync is polled while waiting for a start. */
+export const SPEAKING_POLL_MS = 400;
+/** After a start, the attempt counts as done if the engine never reports the end. */
+export const SPEAK_MAX_MS = 30000;
+
+let session = 0;
+
+type AttemptResult = { started: true; outcome: SampleOutcome; error?: string } | { started: false; error?: string };
+
+/** Run one attempt. Resolves when it failed to start, or (after starting) when it ended. */
+function runAttempt(a: SpeakAttempt, pitch: number, rate: number, mySession: number, onStarted: () => void): Promise<AttemptResult> {
+  return new Promise(resolve => {
+    let started = false;
+    let settled = false;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const clear = () => timers.forEach(t => clearTimeout(t));
+    const settle = (r: AttemptResult) => {
+      if (settled) return;
+      settled = true;
+      clear();
+      resolve(r);
+    };
+    const markStarted = () => {
+      if (started || settled || session !== mySession) return;
+      started = true;
+      clear();
+      // Never hang if the engine does not report the end.
+      timers.push(setTimeout(() => settle({ started: true, outcome: 'done' }), SPEAK_MAX_MS));
+      onStarted();
+    };
+    try {
+      Speech.speak(a.text, {
+        ...(a.language ? { language: a.language } : {}),
+        ...(a.voice ? { voice: a.voice } : {}),
+        pitch,
+        rate,
+        onStart: () => markStarted(),
+        onDone: () => {
+          if (started) settle({ started: true, outcome: 'done' });
+          else settle({ started: false, error: 'finished without speaking' });
+        },
+        onStopped: () => settle(started ? { started: true, outcome: 'stopped' } : { started: false, error: 'stopped' }),
+        onError: (e: Error) => {
+          const msg = e?.message || 'speech error';
+          settle(started ? { started: true, outcome: 'error', error: msg } : { started: false, error: msg });
+        },
+      });
+    } catch (e) {
+      settle({ started: false, error: e instanceof Error ? e.message : String(e) });
+      return;
+    }
+    if (settled || started) return; // the engine answered synchronously
+    // Some engines are slow to report onStart: isSpeaking counts as a start too.
+    const poll = () => {
+      timers.push(
+        setTimeout(() => {
+          if (settled || started) return;
+          Speech.isSpeakingAsync()
+            .then(speaking => {
+              if (speaking) markStarted();
+              else if (!settled && !started) poll();
+            })
+            .catch(() => {
+              if (!settled && !started) poll();
+            });
+        }, SPEAKING_POLL_MS),
+      );
+    };
+    poll();
+    timers.push(
+      setTimeout(() => {
+        if (!started) settle({ started: false, error: 'no start' });
+      }, ATTEMPT_START_MS),
+    );
+  });
+}
+
+/**
+ * Speak with a fallback chain: each attempt in turn until one starts speaking.
+ * onStart fires once, for the attempt that spoke; onEnd fires once.
+ * Only when every attempt fails is the outcome 'error' with no info.
+ */
+export async function speakWithFallback(attempts: SpeakAttempt[], pitch: number, rate: number, handlers: PlayHandlers = {}): Promise<{ outcome: SampleOutcome; info?: SpeakInfo }> {
+  const mySession = ++session;
+  let lastError: string | undefined;
+  await Speech.stop().catch(() => undefined);
+  for (let i = 0; i < attempts.length; i++) {
+    if (session !== mySession) {
+      handlers.onEnd?.('stopped');
+      return { outcome: 'stopped' };
+    }
+    const a = attempts[i];
+    const info: SpeakInfo = { attempt: a, index: i, fallback: a.script === 'roman' };
+    const r = await runAttempt(a, pitch, rate, mySession, () => handlers.onStart?.(info));
+    if (r.started) {
+      handlers.onEnd?.(r.outcome, r.error, info);
+      return { outcome: r.outcome, info };
+    }
+    lastError = r.error;
+    if (session !== mySession) {
+      handlers.onEnd?.('stopped');
+      return { outcome: 'stopped' };
+    }
+    // Clear anything the engine queued for this attempt before the next one.
+    await Speech.stop().catch(() => undefined);
+  }
+  handlers.onEnd?.('error', lastError);
+  return { outcome: 'error' };
+}
+
+/** Speak one voice's sample, falling back as needed. Resolves with the plan once speech ended. */
 export async function playSample(id: VoiceId, handlers: PlayHandlers = {}): Promise<VoicePlan> {
+  const mySession = session + 1;
+  session = mySession; // a new tap cancels any chain still running
   const voices = await installedVoices();
   const plan = planVoice(id, voices);
-  await Speech.stop().catch(() => undefined);
-  let ended = false;
-  const end = (o: SampleOutcome, e?: string) => {
-    if (ended) return;
-    ended = true;
-    handlers.onEnd?.(o, e);
-  };
-  try {
-    Speech.speak(plan.text, {
-      language: plan.language,
-      voice: plan.ttsVoice,
-      pitch: plan.pitch,
-      rate: plan.rate,
-      onStart: () => void handlers.onStart?.(),
-      onDone: () => void end('done'),
-      onStopped: () => void end('stopped'),
-      onError: (e: Error) => void end('error', e?.message ?? String(e)),
-    });
-  } catch (e) {
-    end('error', e instanceof Error ? e.message : String(e));
+  if (session !== mySession) {
+    handlers.onEnd?.('stopped');
+    return plan;
   }
+  await speakWithFallback(buildAttempts(id, voices), plan.pitch, plan.rate, handlers);
   return plan;
 }
 
-export const stopSpeaking = () => Speech.stop().catch(() => undefined);
+export const stopSpeaking = () => {
+  session++;
+  return Speech.stop().catch(() => undefined);
+};
 
 /** Android's "Text-to-speech output" settings, to install or pick an engine. */
 export async function openTtsSettings(): Promise<void> {

@@ -53,3 +53,4 @@ build with `eas build -p android --profile production`, verify the signature, at
 |---|---|---|
 | 2026-12-20 | APK 0.1.2 (versionCode 3), runtime 0.1.2, EAS build `ea5ac819` | [release `day2-fix-2026-12-20`](https://github.com/Aqeel201/awaaz/releases/tag/day2-fix-2026-12-20) |
 | 2026-12-20 | Test OTA #1 (Settings about text gets "(OTA update #1 ✓)"), channel `production`, runtime 0.1.2, commit `cf498f1` | update `01a29032-07e1-78b5-a355-708512947ace` (group `4abd8302-6ab5-431f-a248-e4de62c0e9b7`) |
+| 2026-12-20 | OTA #2: TTS fallback chain for voice samples (about text "(OTA update #2 ✓)"), channel `production`, runtime 0.1.2, commit `5735412` (PR #7) | update `01a291ba-cbf6-7d40-9925-c3069373bff0` (group `f4948f86-4837-41d2-b3e5-2d6dfafd8c7f`) |
