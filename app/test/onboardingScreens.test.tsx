@@ -186,22 +186,51 @@ describe('Name & voice (06)', () => {
     jest.useRealTimers();
   });
 
-  it('plays the sample with Android TTS (Noor: own pitch/rate, Roman Urdu line)', async () => {
+  describe('voice samples (TTS fallback chain)', () => {
     const Speech = require('expo-speech');
-    await wrap(<NameVoice />);
-    await fireEvent.press(screen.getByTestId('voice-noor-play'));
-    await waitFor(() => expect(Speech.speak).toHaveBeenCalled());
-    const [text, opts] = Speech.speak.mock.calls[0];
-    expect(text).toMatch(/نور/); // no voices listed → engine default for ur-PK, Urdu line
-    expect(opts).toMatchObject({ pitch: 1.2, rate: 1.08 });
-  });
+    afterEach(() => {
+      Speech.speak.mockReset();
+      Speech.getAvailableVoicesAsync.mockResolvedValue([]);
+      require('../src/voice/tts').__resetVoiceCache();
+    });
+    const speakWhen = (ok: (o: { language?: string; voice?: string }) => boolean) =>
+      Speech.speak.mockImplementation((_t: string, o: { language?: string; voice?: string; onStart: () => void; onDone: () => void; onError: (e: Error) => void }) => {
+        if (ok(o)) {
+          o.onStart();
+          o.onDone();
+        } else o.onError(new Error('not supported'));
+      });
 
-  it('explains when the phone has no TTS engine', async () => {
-    const Speech = require('expo-speech');
-    Speech.speak.mockImplementationOnce((_t: string, o: { onError: (e: Error) => void }) => o.onError(new Error('no engine')));
-    await wrap(<NameVoice />);
-    await fireEvent.press(screen.getByTestId('voice-rehan-play'));
-    await waitFor(() => expect(screen.getByTestId('tts-error')).toHaveTextContent(/Text-to-Speech engine nahi mila/));
+    it('plays the sample with Android TTS (Noor: own pitch/rate, Urdu line)', async () => {
+      speakWhen(() => true);
+      await wrap(<NameVoice />);
+      await fireEvent.press(screen.getByTestId('voice-noor-play'));
+      await waitFor(() => expect(Speech.speak).toHaveBeenCalled(), { timeout: 5000 });
+      const [text, opts] = Speech.speak.mock.calls[0];
+      expect(text).toMatch(/نور/); // no voices listed → Urdu first, Urdu line
+      expect(opts).toMatchObject({ language: 'ur', pitch: 1.2, rate: 1.08 });
+      expect(screen.queryByTestId('tts-error')).toBeNull();
+      expect(screen.queryByTestId('tts-note')).toBeNull();
+    });
+
+    it('falls back to English with a soft note instead of the error', async () => {
+      Speech.getAvailableVoicesAsync.mockResolvedValue([{ identifier: 'ur-pk-x-cfn-network', name: 'ur-pk-x-cfn-network', language: 'ur-PK' }, { identifier: 'en-us-x-sfg-local', name: 'en-us-x-sfg-local', language: 'en-US' }]);
+      speakWhen(o => o.language === 'en');
+      await wrap(<NameVoice />);
+      await fireEvent.press(screen.getByTestId('voice-rehan-play'));
+      await waitFor(() => expect(screen.getByTestId('tts-note')).toHaveTextContent(/Urdu\/Hindi awaaz phone mein nahi mili/), { timeout: 5000 });
+      expect(Speech.speak.mock.calls.map((c: [string, { language?: string }]) => c[1].language)).toEqual(['ur', 'ur', 'en']);
+      expect(Speech.speak.mock.calls[2][0]).toBe('Kya haal hai dost? Main Rehan hoon. Bolo, kya karna hai?');
+      expect(screen.queryByTestId('tts-error')).toBeNull();
+    });
+
+    it('explains when the phone has no TTS engine (every attempt failed)', async () => {
+      speakWhen(() => false);
+      await wrap(<NameVoice />);
+      await fireEvent.press(screen.getByTestId('voice-rehan-play'));
+      await waitFor(() => expect(screen.getByTestId('tts-error')).toHaveTextContent(/Text-to-Speech engine nahi mila/), { timeout: 5000 });
+      expect(Speech.speak).toHaveBeenCalledTimes(4); // ur, hi, en, engine default
+    });
   });
 });
 

@@ -41,5 +41,5 @@ it('has Roman Urdu text for each state', () => {
 
 it('about text carries the first OTA marker', () => {
   const { ABOUT_TEXT } = jest.requireActual('../src/updates/updates');
-  expect(ABOUT_TEXT).toMatch(/OTA update #1/);
+  expect(ABOUT_TEXT).toMatch(/OTA update #2/);
 });

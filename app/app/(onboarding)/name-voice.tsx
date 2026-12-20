@@ -8,12 +8,12 @@ import { ScreenBackground, TopBar, VoiceCard, fonts } from '../../src/components
 import { useDesignFrame } from '../../src/layout';
 import { NAME_MAX, NAME_SUGGESTIONS, VOICES, cleanName, isValidName, useOnboarding, wakePhrase, type VoiceId } from '../../src/onboarding';
 import { useTheme } from '../../src/theme';
-import { NO_TTS_MESSAGE, openTtsSettings, playSample, stopSpeaking } from '../../src/voice/tts';
+import { FALLBACK_TTS_MESSAGE, NO_TTS_MESSAGE, openTtsSettings, playSample, stopSpeaking } from '../../src/voice/tts';
 
-/** Safety stop for the preview animation if the TTS engine never reports back. */
+/** Safety stop for the preview animation after speech started, if the engine never reports the end. */
 export const PREVIEW_MS = 9000;
-/** If speech has not started by then, the phone most likely has no working TTS engine. */
-export const START_TIMEOUT_MS = 4000;
+/** Safety stop while the TTS fallback chain is still trying (it ends by itself well before this). */
+export const TRY_TIMEOUT_MS = 20000;
 
 /** Screen 06 (Step 1 / 2): name the assistant (wake phrase preview) and choose a voice. */
 export default function NameVoice() {
@@ -26,6 +26,7 @@ export default function NameVoice() {
   const [focused, setFocused] = useState(false);
   const [playing, setPlaying] = useState<VoiceId | null>(null);
   const [ttsError, setTtsError] = useState<string | null>(null);
+  const [ttsNote, setTtsNote] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const startTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const playId = useRef(0);
@@ -57,26 +58,24 @@ export default function NameVoice() {
     ob.setVoice(id);
     setPlaying(id);
     setTtsError(null);
-    let started = false;
+    setTtsNote(null);
     const finish = () => {
       if (playId.current !== my) return;
       clearTimers();
       setPlaying(null);
     };
-    timer.current = setTimeout(finish, PREVIEW_MS);
-    startTimer.current = setTimeout(() => {
-      if (playId.current === my && !started) {
-        setTtsError(NO_TTS_MESSAGE);
-        finish();
-      }
-    }, START_TIMEOUT_MS);
+    // The chain in tts.ts tries the planned voice, then language-only fallbacks, then the engine default.
+    startTimer.current = setTimeout(finish, TRY_TIMEOUT_MS);
     playSample(id, {
-      onStart: () => {
-        started = true;
+      onStart: info => {
+        if (playId.current !== my) return;
         if (startTimer.current) clearTimeout(startTimer.current);
+        timer.current = setTimeout(finish, PREVIEW_MS);
+        if (info.fallback) setTtsNote(FALLBACK_TTS_MESSAGE);
       },
-      onEnd: outcome => {
-        if (outcome === 'error' && playId.current === my) setTtsError(NO_TTS_MESSAGE);
+      onEnd: (outcome, _error, info) => {
+        // Only when nothing could be spoken at all.
+        if (outcome === 'error' && !info && playId.current === my) setTtsError(NO_TTS_MESSAGE);
         finish();
       },
     }).catch(() => {
@@ -200,6 +199,11 @@ export default function NameVoice() {
         {ttsError ? (
           <Pressable testID="tts-error" accessibilityRole="button" onPress={() => openTtsSettings()} style={{ marginTop: 10, marginHorizontal: 4 }}>
             <Text style={{ fontSize: 12.5, lineHeight: 17, color: colors.danger }}>{ttsError}</Text>
+            <Text style={{ marginTop: 2, fontSize: 12.5, lineHeight: 17, fontFamily: fonts.BOLD, color: colors.primary }}>TTS settings kholein →</Text>
+          </Pressable>
+        ) : ttsNote ? (
+          <Pressable testID="tts-note" accessibilityRole="button" onPress={() => openTtsSettings()} style={{ marginTop: 10, marginHorizontal: 4 }}>
+            <Text style={{ fontSize: 12.5, lineHeight: 17, color: colors.text2 }}>{ttsNote}</Text>
             <Text style={{ marginTop: 2, fontSize: 12.5, lineHeight: 17, fontFamily: fonts.BOLD, color: colors.primary }}>TTS settings kholein →</Text>
           </Pressable>
         ) : null}
