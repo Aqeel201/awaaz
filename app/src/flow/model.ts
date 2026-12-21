@@ -6,7 +6,11 @@ import type { IconName } from '../components/Icon';
  * Day 4 replaces `phrase`/`steps` with real speech recognition and the intent parser;
  * Day 5 makes the actions real. The screens only read `DemoAction`, so they stay as they are.
  */
-export type ActionKind = 'whatsapp' | 'call' | 'weather';
+import type { IntentType } from '../brain/intents';
+
+/** Demo suggestions (chips) and real intent types share DemoAction. */
+export type DemoKind = 'whatsapp' | 'call' | 'weather';
+export type ActionKind = IntentType;
 
 export interface DemoAction {
   kind: ActionKind;
@@ -34,7 +38,7 @@ export interface DemoAction {
   chat: { heard: string; cardTitle: string; cardBody: string; status: string; tileIcon: IconName; tile: 'green' | 'teal' | 'coral' } | null;
 }
 
-export const DEMO_ACTIONS: Record<ActionKind, DemoAction> = {
+export const DEMO_ACTIONS: Record<DemoKind, DemoAction> = {
   whatsapp: {
     kind: 'whatsapp',
     phrase: 'Ali ko WhatsApp karo ke main 10 minute mein aa raha hoon',
@@ -93,13 +97,34 @@ export const DEMO_ACTIONS: Record<ActionKind, DemoAction> = {
 /** Greeting name on Home. This is Aqeel's own app; a profile field in Settings can replace it later. */
 export const OWNER_NAME = 'Aqeel';
 
-export const DEFAULT_ACTION: ActionKind = 'whatsapp';
+export const DEFAULT_ACTION: DemoKind = 'whatsapp';
 
-let current: ActionKind = DEFAULT_ACTION;
-export const setCurrentAction = (k: ActionKind) => {
-  current = k;
+let current: DemoAction = DEMO_ACTIONS[DEFAULT_ACTION];
+/** Live = real speech recognition + intent parser (Day 4). Demo = the Day 3 suggestion chips. */
+let live = false;
+let heard = '';
+
+/** Picks a demo suggestion (chip); the next Listening run plays it. */
+export const setCurrentAction = (k: DemoKind) => {
+  current = DEMO_ACTIONS[k];
+  live = false;
 };
-export const getCurrentAction = (): DemoAction => DEMO_ACTIONS[current];
+/** Sets the parsed action built from a real command. */
+export const setActionObject = (a: DemoAction) => {
+  current = a;
+};
+export const getCurrentAction = (): DemoAction => current;
+
+/** Orb tap: the next Listening run uses the microphone. */
+export const startLive = () => {
+  live = true;
+  heard = '';
+};
+export const isLive = () => live;
+export const setHeard = (t: string) => {
+  heard = t;
+};
+export const getHeard = () => heard;
 
 /** Words of a phrase revealed one by one on Listening. */
 export const words = (s: string): string[] => s.split(/\s+/).filter(Boolean);

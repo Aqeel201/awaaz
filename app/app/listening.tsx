@@ -5,9 +5,10 @@ import { Pressable, Text as RNText, View } from 'react-native';
 import { Icon } from '../src/components';
 import { AppHeader, DText, DesignOrb, FloatCard, RoundButton, WEIGHT } from '../src/components/main';
 import { ScreenBackground } from '../src/components/onboarding';
-import { getCurrentAction, transcriptAt, words } from '../src/flow/model';
+import { getCurrentAction, isLive, setHeard, transcriptAt, words } from '../src/flow/model';
 import { textTop, useDesignFrame } from '../src/layout';
 import { useTheme } from '../src/theme';
+import { useLiveSpeech } from '../src/voice/useLiveSpeech';
 
 /** Delay between the demo words, and the pause after the last one before Awaaz starts thinking. */
 export const WORD_MS = 380;
@@ -17,14 +18,17 @@ const WAVE = [5, 9, 13, 8, 4];
 /**
  * Screen 09: Listening. Live transcript (dark = settled words, grey = the word still being heard),
  * orb with voice bars, "Haan ji, boliye…" pill, and Likhein / Rokein / Band controls.
- * Day 3 plays the demo phrase of the chosen suggestion; Day 4 feeds it from speech recognition.
+ * A suggestion chip plays its demo phrase (Day 3); the orb listens for real (Day 4: Android speech
+ * recognition, Urdu → Hindi → English).
  */
 export default function Listening() {
   const router = useRouter();
   const f = useDesignFrame();
   const { colors } = useTheme();
+  const live = useRef(isLive()).current;
+  const speech = useLiveSpeech(live);
   const action = getCurrentAction();
-  const total = words(action.phrase).length;
+  const total = live ? 0 : words(action.phrase).length;
   const [count, setCount] = useState(0);
   const done = useRef(false);
 
@@ -35,6 +39,13 @@ export default function Listening() {
   };
 
   useEffect(() => {
+    if (live) {
+      if (speech.final) {
+        setHeard(speech.final);
+        toThinking();
+      }
+      return;
+    }
     if (count < total) {
       const t = setTimeout(() => setCount(c => c + 1), WORD_MS);
       return () => clearTimeout(t);
@@ -42,14 +53,22 @@ export default function Listening() {
     const t = setTimeout(toThinking, END_PAUSE_MS);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [count, total]);
+  }, [count, total, speech.final]);
 
-  const { final, partial } = transcriptAt(action.phrase, count);
+  const liveWords = words(speech.text);
+  const { final, partial } = live
+    ? { final: liveWords.slice(0, -1).join(' '), partial: liveWords.length ? `${liveWords[liveWords.length - 1]}…` : '' }
+    : transcriptAt(action.phrase, count);
   const cancel = () => {
     done.current = true;
     router.canGoBack() ? router.back() : router.replace('/');
   };
-  const level = 0.35 + 0.5 * ((count % 3) / 2);
+  const level = live ? 0.35 + 0.5 * ((liveWords.length % 3) / 2) : 0.35 + 0.5 * ((count % 3) / 2);
+  const stop = () => {
+    if (!live) return toThinking();
+    if (speech.error || !speech.text.trim()) return cancel();
+    speech.finish();
+  };
 
   return (
     <ScreenBackground>
@@ -76,10 +95,10 @@ export default function Listening() {
             includeFontPadding: false,
           }}
         >
-          {final}
-          {final && partial ? ' ' : ''}
+          {speech.error ? speech.error : final}
+          {!speech.error && final && partial ? ' ' : ''}
           <RNText testID="transcript-partial" style={{ color: colors.text3 }}>
-            {partial}
+            {speech.error ? '' : partial}
           </RNText>
         </RNText>
 
@@ -100,7 +119,7 @@ export default function Listening() {
           testID="btn-stop"
           accessibilityRole="button"
           accessibilityLabel="Rokein"
-          onPress={toThinking}
+          onPress={stop}
           style={{ position: 'absolute', left: f.x(195 - 34), top: f.y(726 - 34), width: 68 * f.kx, height: 68 * f.kx, borderRadius: 34 * f.kx, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}
         >
           <Icon name="stop" size={24} color="#FFFFFF" strokeWidth={2.2} />
