@@ -68,7 +68,8 @@
     "extra": {
       "eas": {
         "projectId": "a58c875d-8f88-440c-b410-09b41a78fee1"
-      }
+      },
+      "awaazProxyUrl": "https://awaaz-proxy.vercel.app"
     },
     "runtimeVersion": {
       "policy": "appVersion"
