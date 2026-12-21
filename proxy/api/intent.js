@@ -36,9 +36,9 @@ async function groq(text, key) {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
     body: JSON.stringify({
-      model: 'llama-3.1-8b-instant',
+      model: 'openai/gpt-oss-20b',
       temperature: 0,
-      max_tokens: 200,
+      max_tokens: 400,
       response_format: { type: 'json_object' },
       messages: [{ role: 'system', content: PROMPT }, { role: 'user', content: text }],
     }),
