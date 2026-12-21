@@ -4,7 +4,7 @@ import { Pressable, View } from 'react-native';
 import { Icon, ModeSwitch } from '../../src/components';
 import { AppHeader, DText, DesignOrb, FloatCard, SuggestChip } from '../../src/components/main';
 import { ScreenBackground } from '../../src/components/onboarding';
-import { OWNER_NAME, setCurrentAction, type ActionKind } from '../../src/flow/model';
+import { OWNER_NAME, setCurrentAction, startLive, type DemoKind } from '../../src/flow/model';
 import { useDesignFrame } from '../../src/layout';
 import { wakePhrase, useOnboarding } from '../../src/onboarding';
 import { useTheme } from '../../src/theme';
@@ -16,8 +16,10 @@ export default function Home() {
   const { colors } = useTheme();
   const { name } = useOnboarding(); // the assistant's name (wake phrase)
 
-  const listen = (kind: ActionKind = 'whatsapp') => {
-    setCurrentAction(kind);
+  /** No kind = real microphone (Day 4); a chip plays its demo phrase. */
+  const listen = (kind?: DemoKind) => {
+    if (kind) setCurrentAction(kind);
+    else startLive();
     router.push('/listening');
   };
 

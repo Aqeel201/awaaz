@@ -5,11 +5,12 @@ import { Animated, Easing, Pressable, View } from 'react-native';
 import { Icon } from '../src/components';
 import { AppHeader, DText, DesignOrb, FloatCard } from '../src/components/main';
 import { ScreenBackground } from '../src/components/onboarding';
-import { getCurrentAction, isOnline } from '../src/flow/model';
+import { intentToAction, parseIntent } from '../src/brain';
+import { getCurrentAction, getHeard, isLive, isOnline, setActionObject } from '../src/flow/model';
 import { useDesignFrame } from '../src/layout';
 import { useTheme } from '../src/theme';
 
-/** Time each thinking step takes in the demo (Day 4: real intent parsing replaces it). */
+/** Time each thinking step is shown (the parsing itself is instant; the steps are for the eye). */
 export const STEP_MS = 650;
 
 function Spinner({ cx, cy, f }: { cx: number; cy: number; f: ReturnType<typeof useDesignFrame> }) {
@@ -45,19 +46,40 @@ export default function Thinking() {
   const router = useRouter();
   const f = useDesignFrame();
   const { colors } = useTheme();
+  const live = useRef(isLive()).current;
+  const [parsed, setParsed] = useState(!live); // live: the heard sentence is still being turned into an action
   const action = getCurrentAction();
   const [progress, setProgress] = useState(0); // 0..3: how many steps are finished
-  const [online, setOnline] = useState<boolean | null>(action.needsInternet ? null : true);
+  const [online, setOnline] = useState<boolean | null>(!live && !action.needsInternet ? true : null);
   const cancelled = useRef(false);
 
+  // Real command: offline rules first, Gemini (through the proxy) for what the rules cannot place.
   useEffect(() => {
-    if (!action.needsInternet) return;
+    if (!live) return;
+    let alive = true;
+    const text = getHeard();
+    parseIntent(text).then(intent => {
+      if (!alive) return;
+      setActionObject(intentToAction(intent, text));
+      setParsed(true);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [live]);
+
+  useEffect(() => {
+    if (!parsed) return;
+    if (!action.needsInternet) {
+      setOnline(true);
+      return;
+    }
     let alive = true;
     isOnline().then(ok => alive && setOnline(ok));
     return () => {
       alive = false;
     };
-  }, [action.needsInternet]);
+  }, [parsed, action.needsInternet]);
 
   useEffect(() => {
     if (online === false) {
@@ -70,7 +92,7 @@ export default function Thinking() {
       return () => clearTimeout(t);
     }
     if (cancelled.current) return;
-    router.replace(action.confirm ? '/confirm' : '/chat');
+    router.replace(action.confirm ? '/confirm' : action.done ? '/done' : '/chat');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [progress, online]);
 
@@ -79,7 +101,7 @@ export default function Thinking() {
     router.replace('/');
   };
 
-  const heard = `“${action.phrase}”`;
+  const heard = `“${live && !parsed ? getHeard() : action.phrase}”`;
   const parts = heard.split(' ');
   const cut = parts.length > 6 ? Math.ceil(parts.length * 0.58) : parts.length;
   const heardText = parts.length > 6 ? `${parts.slice(0, cut).join(' ')}\n${parts.slice(cut).join(' ')}` : heard;

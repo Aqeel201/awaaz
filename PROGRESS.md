@@ -2,6 +2,28 @@
 
 _Last update: 2026-12-20 · branch `fix/2026-12-20-tts-fallback` → `main`_
 
+## ✅ Din 4 (2026-12-22, OTA #4): Awaaz ab sunti hai
+
+- **Asli awaaz:** Home par orb dabayein → Android speech recognition (pehle Urdu, phir Hindi, phir English). Jo bolte hain live likha aata hai. Chips (Ammi ko call, Kal ka mausam) abhi bhi demo hain.
+- **Samajhne wala dimagh (`src/brain`):** pehle offline rules (internet ke bina, foran): call, SMS, WhatsApp, alarm, reminder, app kholo, Google/YouTube search, torch, volume, Wi-Fi, Bluetooth, mausam. Roman Urdu, Urdu likhai aur English teeno.
+- **Gemini (proxy):** jo jumla rules na samjhein woh Vercel proxy ke zariye Gemini (backup Groq) ko jata hai. Key sirf Vercel mein, app ya repo mein nahi.
+- **Samajh nahi aaya:** saaf screen "Dobara boliye". Mic permission / recognizer na ho to Roman Urdu mein wajah.
+- **Abhi demo:** alarm/search/torch wagaira ka asal kaam Din 5 mein; call/SMS/WhatsApp par confirm sheet aati hai (contact number Din 8).
+
+### 📘 Seekho: pehle sasta, phir mehnga
+- **File:** `app/src/brain/index.ts`
+- **Concept:** `parseIntent` pehle regex rules chalata hai (free, offline), LLM sirf tab jab rules fail hon. Is se quota bachta hai, jawab tez aata hai aur privacy behtar rehti hai.
+```ts
+const local = parseRules(text);
+if (local) return local;
+const remote = await llm(text).catch(() => null);
+return remote ?? { type: 'unknown', source: 'rules' };
+```
+
+### 📘 Seekho: LLM ka jawab kabhi seedha mat maano
+- **File:** `app/src/brain/intents.ts` (`sanitizeIntent`)
+- **Concept:** proxy se aaya JSON phir bhi "untrusted" hai: type list mein hona chahiye, waqt `HH:MM`, text 300 harf tak. Warna `null` aur offline rules wala raasta.
+
 ## ✅ Din 3 mukammal: Main screens (2026-12-21, OTA #3)
 
 - **Home (08):** "Salaam, Aqeel", orb (tap = sunna shuru), hint pill, "Aaj try karein" suggestions, mode switch. Light + dark.

@@ -2,6 +2,13 @@
 
 All notable changes to Awaaz. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [SemVer](https://semver.org/).
 
+## Unreleased (OTA #4, Day 4, runtime 0.1.2)
+### Added
+- **Real voice commands:** tap the orb → Android speech recognition (Urdu → Hindi → English-India, tried in that order) → intent → Thinking / Confirm / Done. Suggestion chips still play the demo.
+- `src/brain/`: intent schema, offline rules parser (Roman Urdu, Urdu script, English; call, SMS, WhatsApp, alarm, reminder, open app, Google / YouTube search, torch, volume, Wi-Fi, Bluetooth, weather), LLM client, Intent → screen data.
+- `proxy/api/intent.js`: Vercel function (Gemini 2.5 Flash-Lite, Groq backup). Keys only in Vercel env vars; the app sends just the sentence. Used only when the offline rules cannot place a sentence.
+- Tests: 196 → 225.
+
 ## Unreleased (OTA #3, Day 3, runtime 0.1.2)
 ### Added
 - Screens 08–13, 15, 19 (light + dark): Home, Listening, Thinking, Confirm sheet, Done, Chat history, Routines, Offline.
