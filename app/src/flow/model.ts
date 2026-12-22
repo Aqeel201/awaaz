@@ -6,7 +6,8 @@ import type { IconName } from '../components/Icon';
  * Day 4 replaces `phrase`/`steps` with real speech recognition and the intent parser;
  * Day 5 makes the actions real. The screens only read `DemoAction`, so they stay as they are.
  */
-import type { IntentType } from '../brain/intents';
+import type { ActionResult } from '../actions/execute';
+import type { Intent, IntentType } from '../brain/intents';
 
 /** Demo suggestions (chips) and real intent types share DemoAction. */
 export type DemoKind = 'whatsapp' | 'call' | 'weather';
@@ -21,8 +22,8 @@ export interface DemoAction {
   /** Needs internet to answer (Gemini / weather). Offline → screen 19. */
   needsInternet: boolean;
   /** Confirm sheet content (null for answers that need no confirmation). */
-  /** Link that really does the action on the phone (opens WhatsApp / dialer / SMS). */
-  openUrl?: string;
+  /** The parsed command this action runs (Day 5: executed for real by src/actions). */
+  intent?: Intent;
   /** Weather question: which day to answer in Chat. */
   weatherDay?: 'aaj' | 'kal';
   confirm: null | {
@@ -48,9 +49,10 @@ export const DEMO_ACTIONS: Record<DemoKind, DemoAction> = {
     phrase: 'Ali ko WhatsApp karo ke main 10 minute mein aa raha hoon',
     steps: ['Matlab samjha: WhatsApp message', 'Contact mila: Ali Raza', 'Message tayyar ho raha hai'],
     needsInternet: false,
+    intent: { type: 'whatsapp', contact: 'Ali Raza', message: 'Main 10 minute mein aa raha hoon', source: 'rules' },
     confirm: {
       title: 'WhatsApp message',
-      sub: 'Accessibility se bheja jayega',
+      sub: 'WhatsApp khulega, message likha hoga',
       tileIcon: 'wa',
       tile: 'green',
       recipient: { name: 'Ali Raza', initial: 'A', color: '#3E7BFA', number: 'Mobile · +92 3•• ••• 4521' },
@@ -60,23 +62,24 @@ export const DEMO_ACTIONS: Record<DemoKind, DemoAction> = {
       sendIcon: 'send',
     },
     done: {
-      title: 'Bhej diya!',
-      sub: 'Ali Raza ko WhatsApp par chala gaya',
+      title: 'WhatsApp khul gaya',
+      sub: 'Ali Raza ki chat chunein, phir Send dabayein',
       receiptLine: '“Main 10 minute mein aa raha hoon”',
-      receiptStatus: 'Delivered',
+      receiptStatus: 'Message likh diya, aap bhejein',
       tileIcon: 'wa',
       tile: 'green',
     },
-    chat: { heard: 'Ali ko WhatsApp karo main 10 minute mein aa raha hoon', cardTitle: 'WhatsApp · Ali Raza', cardBody: '“Main 10 minute mein aa raha…”', status: 'Bhej diya', tileIcon: 'wa', tile: 'green' },
+    chat: { heard: 'Ali ko WhatsApp karo main 10 minute mein aa raha hoon', cardTitle: 'WhatsApp · Ali Raza', cardBody: '“Main 10 minute mein aa raha…”', status: 'WhatsApp khola', tileIcon: 'wa', tile: 'green' },
   },
   call: {
     kind: 'call',
     phrase: 'Ammi ko call lagao',
     steps: ['Matlab samjha: Phone call', 'Contact mila: Ammi', 'Call tayyar ho rahi hai'],
     needsInternet: false,
+    intent: { type: 'call', contact: 'Ammi', source: 'rules' },
     confirm: {
       title: 'Phone call',
-      sub: 'Seedha call lagayi jayegi',
+      sub: 'Dialer khulega',
       tileIcon: 'phone',
       tile: 'teal',
       recipient: { name: 'Ammi', initial: 'A', color: '#FF5C8A', number: 'Mobile · +92 3•• ••• 7788' },
@@ -84,8 +87,8 @@ export const DEMO_ACTIONS: Record<DemoKind, DemoAction> = {
       sendLabel: 'Haan, call karo',
       sendIcon: 'phone',
     },
-    done: { title: 'Call lag rahi hai', sub: 'Ammi ko phone mila diya', receiptLine: 'Phone call · Ammi', receiptStatus: 'Dial ho rahi hai', tileIcon: 'phone', tile: 'teal' },
-    chat: { heard: 'Ammi ko call lagao', cardTitle: 'Call · Ammi', cardBody: 'Seedha call lagayi', status: 'Call lag gayi', tileIcon: 'phone', tile: 'teal' },
+    done: { title: 'Dialer khul gaya', sub: 'Ammi ka number chun kar Call dabayein', receiptLine: 'Phone call · Ammi', receiptStatus: 'Dialer khula', tileIcon: 'phone', tile: 'teal' },
+    chat: { heard: 'Ammi ko call lagao', cardTitle: 'Call · Ammi', cardBody: 'Dialer khola', status: 'Dialer khola', tileIcon: 'phone', tile: 'teal' },
   },
   weather: {
     kind: 'weather',
@@ -104,6 +107,8 @@ export const OWNER_NAME = 'Aqeel';
 export const DEFAULT_ACTION: DemoKind = 'whatsapp';
 
 let current: DemoAction = DEMO_ACTIONS[DEFAULT_ACTION];
+/** What really happened when the action ran (null until it runs). Done shows this, never a guess. */
+let result: ActionResult | null = null;
 /** Live = real speech recognition + intent parser (Day 4). Demo = the Day 3 suggestion chips. */
 let live = false;
 let heard = '';
@@ -111,12 +116,26 @@ let heard = '';
 /** Picks a demo suggestion (chip); the next Listening run plays it. */
 export const setCurrentAction = (k: DemoKind) => {
   current = DEMO_ACTIONS[k];
+  result = null;
   live = false;
 };
 /** Sets the parsed action built from a real command. */
 export const setActionObject = (a: DemoAction) => {
   current = a;
+  result = null;
 };
+export const setActionResult = (r: ActionResult | null) => {
+  result = r;
+};
+export const getActionResult = (): ActionResult | null => result;
+
+/** Home suggestion chips: real sentences that go through the brain like spoken ones. */
+export const SUGGESTIONS = {
+  call: 'Ammi ko call lagao',
+  weather: 'Kal ka mausam kaisa hoga?',
+  torch: 'Torch on karo',
+  reminder: '10 minute baad reminder lagao',
+} as const;
 export const getCurrentAction = (): DemoAction => current;
 
 /** Orb tap: the next Listening run uses the microphone. */

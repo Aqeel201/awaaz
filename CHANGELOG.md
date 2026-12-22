@@ -2,6 +2,19 @@
 
 All notable changes to Awaaz. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [SemVer](https://semver.org/).
 
+## [0.1.3] - 2026-12-22 (Day 5: real actions)
+### Added
+- **Native module `modules/awaaz-actions` (Kotlin):** alarm / timer via the Clock app (`AlarmClock.ACTION_SET_ALARM` / `ACTION_SET_TIMER`, prefilled, `SKIP_UI=false`), launcher app list + launch by package, system screens (camera, settings, Wi-Fi panel, Bluetooth settings, dialer, alarm list), torch (`CameraManager.setTorchMode`), media volume up / down / mute / unmute / max / percent with the system volume bar. Manifest adds only `SET_ALARM` (normal permission) and `<queries>` for launcher apps.
+- **`src/actions/`:** `execute.ts` runs every intent for real and returns an honest result (Roman Urdu title, reason, receipt, optional undo); `apps.ts` maps 45 spoken app names (Roman Urdu / Urdu / Hindi / misspellings) to packages, then installed app labels, then Play Store; `urls.ts` builds Google / YouTube / Play Store / WhatsApp / dialer / SMS links.
+- Rules: durations ("10 minute baad", "aadhe ghante", "das minute") → timers, reminder text after "yaad dilana ke …", volume levels ("50%", "aadhi", "7"), unmute, "youtube par … chalao" as a search. Intent fields `seconds` and `level` (also asked from the LLM proxy; the app fills them from the sentence if the LLM leaves them out).
+- Confirm sheet: Edit / Badlein edit the name and message in place.
+### Changed
+- Thinking runs direct commands (alarm, reminder, open app, search, torch, volume, Wi-Fi, Bluetooth) right away; call / SMS / WhatsApp still always go through the confirm sheet.
+- Done shows the real result (or the failure reason); Undo only for torch / volume. "Aur kuch?" chips run real sentences.
+- Chat history no longer seeds the design's demo conversation; an untouched old demo seed is removed on load, real messages are kept.
+- Version 0.1.3, versionCode 4, runtime 0.1.3 (new native code → new APK; OTAs for 0.1.2 do not apply to it).
+- Tests: 230 → 275.
+
 ## Unreleased (OTA #4, Day 4, runtime 0.1.2)
 ### Added
 - **Real voice commands:** tap the orb → Android speech recognition (Urdu → Hindi → English-India, tried in that order) → intent → Thinking / Confirm / Done. Suggestion chips still play the demo.

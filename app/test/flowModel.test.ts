@@ -1,5 +1,5 @@
 import { clock12, DEMO_ACTIONS, getCurrentAction, isOnline, setCurrentAction, transcriptAt, words } from '../src/flow/model';
-import { addMessages, CHAT_KEY, clearChat, dayLabel, loadChat, parseHistory, resetChatForTests, sampleHistory } from '../src/chat/store';
+import { addMessages, CHAT_KEY, clearChat, dayLabel, loadChat, parseHistory, resetChatForTests, sampleHistory, withoutDemoSeed } from '../src/chat/store';
 import { defaultState, parseState, ROUTINES } from '../src/routines/model';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -70,20 +70,29 @@ describe('chat store', () => {
     expect(s.filter(m => m.role === 'action')).toHaveLength(2);
     expect(s.filter(m => m.role === 'assistant')).toHaveLength(1);
   });
-  it('seeds the sample on first run and saves it', async () => {
-    await loadChat(NOW);
-    const raw = await AsyncStorage.getItem(CHAT_KEY);
-    expect(parseHistory(raw)).toHaveLength(6);
+  it('new installs start empty (no demo seed)', async () => {
+    await loadChat();
+    expect(await AsyncStorage.getItem(CHAT_KEY)).toBeNull();
+  });
+  it('old installs: the untouched demo seed is removed, real messages stay', async () => {
+    const seeded = sampleHistory(NOW);
+    const mine = { id: 'mx1', at: NOW, role: 'user' as const, text: 'torch on karo' };
+    const edited = { ...seeded[5], text: 'changed by hand' };
+    await AsyncStorage.setItem(CHAT_KEY, JSON.stringify([...seeded.slice(0, 5), edited, mine]));
+    await loadChat();
+    const saved = parseHistory(await AsyncStorage.getItem(CHAT_KEY));
+    expect(saved?.map(m => m.id)).toEqual(['s6', 'mx1']);
+    expect(withoutDemoSeed(sampleHistory(NOW + 99))).toEqual([]);
   });
   it('keeps saved history and appends', async () => {
     await AsyncStorage.setItem(CHAT_KEY, JSON.stringify([{ id: 'x', at: NOW, role: 'assistant', text: 'hi' }]));
-    await loadChat(NOW);
+    await loadChat();
     addMessages({ id: 'y', at: NOW, role: 'user', text: 'yo' });
     await new Promise(r => setTimeout(r, 0));
     expect(parseHistory(await AsyncStorage.getItem(CHAT_KEY))?.map(m => m.id)).toEqual(['x', 'y']);
   });
   it('clear empties history for good', async () => {
-    await loadChat(NOW);
+    await loadChat();
     clearChat();
     expect(parseHistory(await AsyncStorage.getItem(CHAT_KEY))).toEqual([]);
   });

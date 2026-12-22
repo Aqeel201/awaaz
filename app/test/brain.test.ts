@@ -106,10 +106,12 @@ describe('intentToAction', () => {
     expect(a.confirm?.recipient.name).toBe('Ali');
     expect(a.confirm?.message).toBe('Main aa raha hoon');
     expect(a.done?.title).toBe('WhatsApp khul gaya');
-    expect(a.openUrl).toBe('whatsapp://send?text=Main%20aa%20raha%20hoon');
+    expect(a.intent).toMatchObject({ type: 'whatsapp', contact: 'Ali', message: 'main aa raha hoon' });
   });
-  it('call opens the dialer', () => {
-    expect(intentToAction({ type: 'call', contact: 'Ammi', source: 'rules' }, 'x').openUrl).toBe('tel:');
+  it('call carries its intent (the dialer opens only after the confirm)', () => {
+    const a = intentToAction({ type: 'call', contact: 'Ammi', source: 'rules' }, 'x');
+    expect(a.intent?.type).toBe('call');
+    expect(a.confirm?.recipient.number).toBe('Number aap dialer mein chunenge');
   });
   it('call has no message', () => {
     const a = intentToAction({ type: 'call', contact: 'Ammi', source: 'rules' }, 'Ammi ko call lagao');

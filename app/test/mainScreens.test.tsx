@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { Alert, Dimensions } from 'react-native';
+import { Alert, Dimensions, Linking } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { CHAT_KEY, parseHistory, resetChatForTests } from '../src/chat/store';
@@ -202,6 +202,17 @@ describe('10 Thinking', () => {
     await act(async () => jest.advanceTimersByTime(10));
     expect(mockRouter.replace).toHaveBeenCalledWith('/offline');
   });
+  it('a direct command (torch) runs for real, then Done shows what happened', async () => {
+    const { setActionObject, getActionResult } = jest.requireActual('../src/flow/model');
+    const { intentToAction } = jest.requireActual('../src/brain');
+    setActionObject(intentToAction({ type: 'torch', state: 'on', source: 'rules' }, 'Torch on karo'));
+    await wrap(<Thinking />);
+    for (let i = 0; i < 4; i++) await act(async () => jest.advanceTimersByTime(STEP_MS + 10));
+    expect(mockRouter.replace).toHaveBeenCalledWith('/done');
+    expect(mockRouter.replace).not.toHaveBeenCalledWith('/confirm');
+    // No native module under Jest: honest "old build" failure instead of a fake success.
+    expect(getActionResult()).toMatchObject({ ok: false, status: 'Purana APK' });
+  });
   it('the same question carries on (to Chat) when online', async () => {
     setCurrentAction('weather');
     mockOnline.mockResolvedValue(true);
@@ -215,7 +226,7 @@ describe('11 Confirm sheet', () => {
   it('shows who, what and asks before sending', async () => {
     await wrap(<Confirm />);
     expect(text('action-title').props.children).toBe('WhatsApp message');
-    expect(text('action-sub').props.children).toBe('Accessibility se bheja jayega');
+    expect(text('action-sub').props.children).toBe('WhatsApp khulega, message likha hoga');
     expect(text('recipient-name').props.children).toBe('Ali Raza');
     expect(text('recipient-number').props.children).toBe('Mobile · +92 3•• ••• 4521');
     expect(text('message-text').props.children).toBe('Main 10 minute mein aa raha hoon');
@@ -236,13 +247,40 @@ describe('11 Confirm sheet', () => {
     expect(mockRouter.replace).toHaveBeenCalledTimes(2);
     expect(mockRouter.replace).not.toHaveBeenCalledWith('/done');
   });
-  it('Edit and Badlein say honestly that editing comes on Day 5', async () => {
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  it('Edit changes the name and message in place, nothing is sent', async () => {
     await wrap(<Confirm />);
     await fireEvent.press(screen.getByTestId('btn-edit'));
+    await fireEvent.changeText(screen.getByTestId('edit-name'), 'Bhai');
+    await fireEvent.changeText(screen.getByTestId('edit-message'), 'thori der ho jayegi');
+    await fireEvent.press(screen.getByTestId('btn-edit'));
+    expect(text('recipient-name').props.children).toBe('Bhai');
+    expect(text('message-text').props.children).toBe('Thori der ho jayegi');
+    const { getCurrentAction } = jest.requireActual('../src/flow/model');
+    expect(getCurrentAction().intent).toMatchObject({ contact: 'Bhai', message: 'thori der ho jayegi' });
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+  });
+  it('Badlein opens the name field too', async () => {
+    await wrap(<Confirm />);
     await fireEvent.press(screen.getByTestId('recipient-change'));
-    expect(alert).toHaveBeenCalledTimes(2);
-    alert.mockRestore();
+    expect(screen.getByTestId('edit-name').props.value).toBe('Ali Raza');
+  });
+  it('yes runs the real action and Done gets the real result', async () => {
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    await wrap(<Confirm />);
+    await fireEvent.press(screen.getByTestId('btn-send'));
+    expect(open).toHaveBeenCalledWith('whatsapp://send?text=Main%2010%20minute%20mein%20aa%20raha%20hoon');
+    const { getActionResult } = jest.requireActual('../src/flow/model');
+    expect(getActionResult()).toMatchObject({ ok: true, title: 'WhatsApp khul gaya' });
+    open.mockRestore();
+  });
+  it('when WhatsApp is missing, Done says so (no fake “sent”)', async () => {
+    const open = jest.spyOn(Linking, 'openURL').mockRejectedValue(new Error('no app'));
+    await wrap(<Confirm />);
+    await fireEvent.press(screen.getByTestId('btn-send'));
+    const { getActionResult } = jest.requireActual('../src/flow/model');
+    expect(getActionResult()).toMatchObject({ ok: false, title: 'WhatsApp nahi khula' });
+    expect(mockRouter.replace).toHaveBeenCalledWith('/done');
+    open.mockRestore();
   });
   it('call variant: no message bubble, call wording', async () => {
     setCurrentAction('call');
@@ -269,17 +307,36 @@ describe('12 Done', () => {
   beforeEach(() => jest.useFakeTimers());
   afterEach(() => jest.useRealTimers());
 
-  it('shows the result, receipt and what next', async () => {
+  it('shows the honest result, receipt and what next', async () => {
     await wrap(<Done />);
-    expect(text('result-title').props.children).toBe('Bhej diya!');
-    expect(text('result-sub').props.children).toBe('Ali Raza ko WhatsApp par chala gaya');
+    expect(text('result-title').props.children).toBe('WhatsApp khul gaya');
+    expect(text('result-sub').props.children).toBe('Ali Raza ki chat chunein, phir Send dabayein');
     expect(text('receipt-message').props.children).toBe('“Main 10 minute mein aa raha hoon”');
-    expect(String(text('receipt-status').props.children)).toMatch(/^Delivered · \d{1,2}:\d{2} (AM|PM)$/);
-    expect(screen.getByLabelText('Ali ko call bhi karo')).toBeTruthy();
+    expect(String(text('receipt-status').props.children)).toMatch(/^Message likh diya, aap bhejein · \d{1,2}:\d{2} (AM|PM)$/);
+    expect(screen.getByLabelText('Torch on karo')).toBeTruthy();
     expect(screen.getByLabelText('10 min reminder')).toBeTruthy();
     expect(screen.getByTestId('tab-bar')).toBeTruthy();
+    expect(screen.queryByTestId('undo-pill')).toBeNull(); // an opened WhatsApp cannot be undone
   });
-  it('undo counts down from 5 and then disappears', async () => {
+  it('a failed action shows the reason, not success', async () => {
+    const { setActionResult } = jest.requireActual('../src/flow/model');
+    setActionResult({ ok: false, title: 'Torch nahi mili', sub: 'Is phone mein flash light nahi hai', line: 'Torch · on', status: 'Nahi hua' });
+    await wrap(<Done />);
+    expect(text('result-title').props.children).toBe('Torch nahi mili');
+    expect(String(text('receipt-status').props.children)).toMatch(/^Nahi hua · /);
+    expect(flat(text('receipt-status').props.style).color).toBe(lightColors.accent);
+  });
+  it('next chips run real sentences through the brain', async () => {
+    await wrap(<Done />);
+    await fireEvent.press(screen.getByTestId('next-reminder'));
+    const { getHeard, isLive } = jest.requireActual('../src/flow/model');
+    expect(isLive()).toBe(true);
+    expect(getHeard()).toBe('10 minute baad reminder lagao');
+    expect(mockRouter.replace).toHaveBeenCalledWith('/thinking');
+  });
+  it('undo (torch/volume) counts down from 5 and then disappears', async () => {
+    const { setActionResult } = jest.requireActual('../src/flow/model');
+    setActionResult({ ok: true, title: 'Torch on ho gayi', sub: 's', line: 'Torch · on', status: 'On hai', undo: { type: 'torch', state: 'off', source: 'rules' } });
     await wrap(<Done />);
     expect(text('undo-label').props.children).toBe(`Undo · ${UNDO_SECONDS}s`);
     for (let i = 0; i < 2; i++) await act(async () => jest.advanceTimersByTime(1000));
@@ -329,7 +386,29 @@ describe('19 Offline', () => {
 });
 
 describe('13 Chat', () => {
-  it('first run shows the design sample: Aaj, bubbles, cards, answer', async () => {
+  const seedChat = async () => {
+    const now = Date.now();
+    await AsyncStorage.setItem(
+      CHAT_KEY,
+      JSON.stringify([
+        { id: 'u1', at: now - 3000, role: 'user', text: 'Torch on karo', seconds: 2 },
+        { id: 'a1', at: now - 3000, role: 'action', title: 'Torch', body: 'Torch on ho gayi', status: 'On hai', tileIcon: 'sun', tile: 'teal' },
+        { id: 'u2', at: now - 2000, role: 'user', text: 'Kal subah 6 baje alarm lagao', seconds: 2 },
+        { id: 'a2', at: now - 2000, role: 'action', title: 'Alarm', body: 'Alarm tayyar', status: 'Clock app khuli', tileIcon: 'alarm', tile: 'coral' },
+        { id: 'u3', at: now - 1000, role: 'user', text: 'Kal mausam kaisa hoga?', seconds: 2 },
+        { id: 'r3', at: now - 1000, role: 'assistant', text: 'Kal Skardu mein dhoop rahegi.' },
+      ]),
+    );
+  };
+  beforeEach(async () => {
+    if (!expect.getState().currentTestName?.includes('new install')) await seedChat();
+  });
+  it('a new install starts empty: no demo history', async () => {
+    await wrap(<Chat />);
+    expect(await screen.findByTestId('chat-empty')).toBeTruthy();
+    expect(screen.queryByText('WhatsApp · Ali Raza')).toBeNull();
+  });
+  it('shows saved history: Aaj, bubbles, cards, answer', async () => {
     await wrap(<Chat />);
     await screen.findByText('Kal subah 6 baje alarm lagao');
     expect(text('title').props.children).toBe('Chat');
@@ -337,9 +416,8 @@ describe('13 Chat', () => {
     expect(screen.getByText('Aaj')).toBeTruthy();
     expect(screen.getAllByTestId('msg-user')).toHaveLength(3);
     expect(screen.getAllByTestId('msg-action')).toHaveLength(2);
-    expect(screen.getByText('WhatsApp · Ali Raza')).toBeTruthy();
-    expect(screen.getByText('Alarm · Kal, 6:00 AM')).toBeTruthy();
-    expect(screen.getByText('Kal Skardu mein dhoop rahegi: din mein 4°C, raat ko −8°C.')).toBeTruthy();
+    expect(screen.getByText('Torch on ho gayi')).toBeTruthy();
+    expect(screen.getByText('Kal Skardu mein dhoop rahegi.')).toBeTruthy();
     expect(screen.getByPlaceholderText('Likhiye ya mic dabaiye…')).toBeTruthy();
   });
   it('user bubbles are teal with the on-primary text colour (dark too)', async () => {

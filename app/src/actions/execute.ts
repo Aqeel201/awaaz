@@ -1,0 +1,230 @@
+/**
+ * Day 5: every intent does the real thing on the phone, and reports exactly what happened.
+ * Nothing here says "done" unless Android accepted the action; failures say why, in short Roman Urdu.
+ *
+ * Call / SMS / WhatsApp only open the app with things filled in (the user presses Call / Send);
+ * they run only after the confirm sheet's "Haan".
+ */
+import { Linking } from 'react-native';
+
+import { AwaazActions, type AwaazActionsApi, type NativeStatus } from '../../modules/awaaz-actions';
+import type { Intent } from '../brain/intents';
+import { resolveApp } from './apps';
+import { dialUrl, googleSearchUrl, playStoreUrls, smsUrl, whatsappUrls, youtubeSearchUrl } from './urls';
+
+export interface ActionResult {
+  /** Android really did it (opened / set / switched). */
+  ok: boolean;
+  /** Done screen title, e.g. "Torch on ho gayi". */
+  title: string;
+  /** One line under the title: what to do next or why it failed. */
+  sub: string;
+  /** Receipt / chat card line, e.g. "Alarm · 6:00 AM". */
+  line: string;
+  /** Short status for the receipt and chat card, e.g. "Clock app khuli". */
+  status: string;
+  /** A command that puts things back (torch, volume); shown as "Undo". */
+  undo?: Intent;
+}
+
+export interface ActionDeps {
+  native: AwaazActionsApi | null;
+  openURL: (url: string) => Promise<unknown>;
+}
+
+export const defaultDeps = (): ActionDeps => ({ native: AwaazActions, openURL: url => Linking.openURL(url) });
+
+/** "18:30" → "6:30 PM". */
+export const hhmm12 = (t: string) => {
+  const [h, m] = t.split(':').map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`;
+};
+
+/** 600 → "10 minute", 5400 → "1 ghanta 30 minute", 45 → "45 second". */
+export function fmtDuration(s: number): string {
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  const parts: string[] = [];
+  if (h) parts.push(`${h} ghanta`);
+  if (m) parts.push(`${m} minute`);
+  if (sec) parts.push(`${sec} second`);
+  return parts.join(' ') || '0 second';
+}
+
+const fail = (title: string, sub: string, line: string, status = 'Nahi hua'): ActionResult => ({ ok: false, title, sub, line, status });
+const OLD_BUILD = (line: string) => fail('Is APK mein ye nahi', 'Naya Awaaz APK (0.1.3) install karein', line, 'Purana APK');
+
+/** Opens the first link that works. */
+async function openFirst(deps: ActionDeps, urls: string[]): Promise<boolean> {
+  for (const u of urls) {
+    try {
+      await deps.openURL(u);
+      return true;
+    } catch {
+      /* next */
+    }
+  }
+  return false;
+}
+
+const why = (s: NativeStatus, noApp: string): string =>
+  s === 'no_app' || s === 'not_installed' ? noApp : s === 'denied' ? 'Phone ne ijazat nahi di' : s === 'busy' ? 'Camera abhi kisi aur app mein chal raha hai' : 'Phone ne mana kar diya, dobara koshish karein';
+
+async function alarmOrReminder(i: Intent, deps: ActionDeps): Promise<ActionResult> {
+  const reminder = i.type === 'reminder';
+  const what = i.message?.trim();
+  const label = reminder ? `Reminder${what ? `: ${what}` : ''}` : 'Awaaz alarm';
+  const n = deps.native;
+  if (i.seconds) {
+    const dur = fmtDuration(i.seconds);
+    const line = `${reminder ? 'Reminder' : 'Timer'} · ${dur}${what ? ` · ${what}` : ''}`;
+    if (!n) return OLD_BUILD(line);
+    const s = n.setTimer(i.seconds, label, false);
+    if (s !== 'ok') return fail('Timer nahi laga', why(s, 'Phone par Clock app nahi mili'), line);
+    return { ok: true, title: 'Timer lag gaya', sub: `${dur} baad Clock app bajegi${what ? `: ${what}` : ''}`, line, status: 'Clock app mein laga' };
+  }
+  if (i.time) {
+    const [h, m] = i.time.split(':').map(Number);
+    const t12 = hhmm12(i.time);
+    const line = `${reminder ? 'Reminder' : 'Alarm'} · ${t12}${what ? ` · ${what}` : ''}`;
+    if (!n) return OLD_BUILD(line);
+    const s = n.setAlarm(h, m, label, false);
+    if (s !== 'ok') return fail('Alarm nahi laga', why(s, 'Phone par Clock app nahi mili'), line);
+    return { ok: true, title: reminder ? 'Reminder alarm tayyar' : 'Alarm tayyar', sub: `Clock app mein ${t12} bhar diya. Save maange to dabayein`, line, status: 'Clock app khuli' };
+  }
+  if (reminder) return fail('Kab yaad dilaun?', 'Waqt bhi boliye, jaise “10 minute baad” ya “5 baje”', `Reminder${what ? ` · ${what}` : ''}`, 'Waqt nahi mila');
+  if (!n) return OLD_BUILD('Alarm');
+  const s = n.openSystem('alarms');
+  if (s !== 'ok') return fail('Alarm nahi laga', why(s, 'Phone par Clock app nahi mili'), 'Alarm');
+  return { ok: true, title: 'Clock app khul gayi', sub: 'Waqt samajh nahi aaya, yahan khud alarm lagayein', line: 'Alarm · waqt nahi bataya', status: 'Clock app khuli' };
+}
+
+async function openApp(i: Intent, deps: ActionDeps): Promise<ActionResult> {
+  const spoken = i.app?.trim() ?? '';
+  if (!spoken) return fail('Kaunsi app?', 'App ka naam boliye, jaise “YouTube kholo”', 'App kholna', 'Naam nahi mila');
+  const n = deps.native;
+  let installed: ReturnType<AwaazActionsApi['listApps']> = [];
+  try {
+    installed = n ? n.listApps() : [];
+  } catch {
+    installed = [];
+  }
+  const target = resolveApp(spoken, installed);
+  const opened = (label: string): ActionResult => ({ ok: true, title: `${label} khul gaya`, sub: 'Aur kuch? Mic dabaiye', line: `App · ${label}`, status: 'Khul gaya' });
+
+  if (target.kind === 'system' || target.kind === 'package') {
+    if (!n) return OLD_BUILD(`App · ${target.label}`);
+    if (target.kind === 'system' && n.openSystem(target.screen) === 'ok') return opened(target.label);
+    for (const pkg of target.packages) if (n.launchApp(pkg) === 'ok') return opened(target.label);
+  }
+  const query = target.kind === 'store' ? target.query : target.label;
+  if (await openFirst(deps, playStoreUrls(query))) {
+    return { ok: false, title: `${target.label} nahi mili`, sub: 'Phone par nahi hai, Play Store mein dhoond di', line: `App · ${target.label}`, status: 'Play Store khula' };
+  }
+  return fail(`${target.label} nahi mili`, 'Ye app phone par nahi hai', `App · ${target.label}`);
+}
+
+async function search(i: Intent, deps: ActionDeps): Promise<ActionResult> {
+  const yt = i.type === 'search_youtube';
+  const name = yt ? 'YouTube' : 'Google';
+  const q = i.query?.trim();
+  const line = `${name} · ${q ?? 'search'}`;
+  const ok = await openFirst(deps, [yt ? youtubeSearchUrl(q) : googleSearchUrl(q)]);
+  if (!ok) return fail(`${name} nahi khula`, yt ? 'YouTube ya browser nahi mila' : 'Browser nahi mila', line);
+  return q
+    ? { ok: true, title: `${name} par dhoond diya`, sub: `“${q}” ke nateeje khul gaye`, line, status: 'Search khula' }
+    : { ok: true, title: `${name} khul gaya`, sub: 'Kya dhoondna hai, wahan likhein ya boliye', line, status: 'Khul gaya' };
+}
+
+function torch(i: Intent, deps: ActionDeps): ActionResult {
+  const on = i.state !== 'off';
+  const line = `Torch · ${on ? 'on' : 'band'}`;
+  const n = deps.native;
+  if (!n) return OLD_BUILD(line);
+  const s = n.setTorch(on);
+  if (s === 'no_flash') return fail('Torch nahi mili', 'Is phone mein flash light nahi hai', line);
+  if (s !== 'ok') return fail(`Torch ${on ? 'on' : 'band'} nahi hui`, why(s, 'Flash light nahi mili'), line);
+  return { ok: true, title: on ? 'Torch on ho gayi' : 'Torch band ho gayi', sub: on ? 'Band karne ke liye “torch band karo” boliye' : 'Torch ab band hai', line, status: on ? 'On hai' : 'Band hai', undo: { type: 'torch', state: on ? 'off' : 'on', source: 'rules' } };
+}
+
+function volume(i: Intent, deps: ActionDeps): ActionResult {
+  const n = deps.native;
+  const line0 = 'Volume';
+  if (!n) return OLD_BUILD(line0);
+  let before: ReturnType<AwaazActionsApi['getVolume']> | null = null;
+  try {
+    before = n.getVolume();
+  } catch {
+    before = null;
+  }
+  const state = i.state ?? 'up';
+  const v =
+    state === 'set' && i.level !== undefined
+      ? n.setVolumePercent(i.level)
+      : n.adjustVolume(state === 'down' ? 'down' : state === 'mute' || state === 'off' ? 'mute' : state === 'max' ? 'max' : state === 'on' ? 'unmute' : 'up', 2);
+  if (v.status !== 'ok') return fail('Volume nahi badla', v.status === 'denied' ? '“Do not disturb” ki wajah se phone ne roka' : 'Phone ne volume badalne nahi diya', line0);
+  const pct = v.max ? Math.round((v.level / v.max) * 100) : 0;
+  const muted = v.muted || v.level === 0;
+  const undo: Intent | undefined = before && before.max ? { type: 'volume', state: 'set', level: before.muted ? 0 : Math.round((before.level / before.max) * 100), source: 'rules' } : undefined;
+  const title = muted ? 'Volume mute ho gaya' : state === 'down' ? 'Volume kam kar diya' : state === 'set' ? 'Volume set ho gaya' : state === 'on' ? 'Volume wapas on' : 'Volume barha diya';
+  return { ok: true, title, sub: muted ? 'Media ki awaaz band hai' : `Media volume ab ${pct}% hai (${v.level}/${v.max})`, line: `Volume · ${muted ? 'mute' : `${pct}%`}`, status: muted ? 'Mute' : `${pct}%`, undo };
+}
+
+function radioSettings(i: Intent, deps: ActionDeps): ActionResult {
+  const wifi = i.type === 'wifi';
+  const name = wifi ? 'Wi-Fi' : 'Bluetooth';
+  const on = i.state !== 'off';
+  const line = `${name} · ${on ? 'on' : 'band'} karna`;
+  const n = deps.native;
+  if (!n) return OLD_BUILD(line);
+  const s = n.openSystem(wifi ? 'wifi' : 'bluetooth');
+  if (s !== 'ok') return fail(`${name} settings nahi khuli`, why(s, 'Settings nahi mili'), line);
+  return { ok: true, title: `${name} settings khul gayi`, sub: `Android apps ko ${name} khud ${on ? 'on' : 'band'} nahi karne deta. Yahan se ${on ? 'on' : 'band'} karein`, line, status: 'Settings khuli' };
+}
+
+async function message(i: Intent, deps: ActionDeps): Promise<ActionResult> {
+  const name = i.contact ?? 'Contact';
+  const text = i.message ? i.message.charAt(0).toUpperCase() + i.message.slice(1) : undefined;
+  if (i.type === 'call') {
+    const ok = await openFirst(deps, [dialUrl()]);
+    if (!ok) return fail('Dialer nahi khula', 'Phone app nahi mili', `Call · ${name}`);
+    return { ok: true, title: 'Dialer khul gaya', sub: `${name} ka number chun kar Call dabayein`, line: `Call · ${name}`, status: 'Dialer khula' };
+  }
+  const wa = i.type === 'whatsapp';
+  const line = text ? `“${text}”` : `${wa ? 'WhatsApp' : 'SMS'} · ${name}`;
+  const ok = await openFirst(deps, wa ? whatsappUrls(text) : [smsUrl(text)]);
+  if (!ok) return fail(wa ? 'WhatsApp nahi khula' : 'SMS app nahi khuli', wa ? 'WhatsApp phone par nahi mili' : 'Messages app nahi mili', line);
+  return { ok: true, title: wa ? 'WhatsApp khul gaya' : 'SMS app khul gayi', sub: `${name} ${wa ? 'ki chat' : ''} chunein, phir Send dabayein`.replace(/\s+/g, ' '), line, status: text ? 'Message likh diya, aap bhejein' : 'Khul gaya' };
+}
+
+/** Runs the intent for real. Never throws: unexpected errors come back as a failed result. */
+export async function runAction(i: Intent, deps: ActionDeps = defaultDeps()): Promise<ActionResult> {
+  try {
+    switch (i.type) {
+      case 'alarm':
+      case 'reminder':
+        return await alarmOrReminder(i, deps);
+      case 'open_app':
+        return await openApp(i, deps);
+      case 'search_google':
+      case 'search_youtube':
+        return await search(i, deps);
+      case 'torch':
+        return torch(i, deps);
+      case 'volume':
+        return volume(i, deps);
+      case 'wifi':
+      case 'bluetooth':
+        return radioSettings(i, deps);
+      case 'call':
+      case 'sms':
+      case 'whatsapp':
+        return await message(i, deps);
+      default:
+        return fail('Ye kaam abhi nahi hota', 'Dobara boliye, ya “torch on karo” jaisa kuch kahein', i.type, 'Koi kaam nahi hua');
+    }
+  } catch {
+    return fail('Kuch galat ho gaya', 'Phone ne action nahi chalne diya, dobara koshish karein', i.type);
+  }
+}

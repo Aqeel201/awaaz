@@ -3,7 +3,7 @@
 const TYPES = ['call', 'sms', 'whatsapp', 'alarm', 'reminder', 'open_app', 'search_google', 'search_youtube', 'torch', 'volume', 'wifi', 'bluetooth', 'weather', 'unknown'];
 
 const PROMPT = `You turn one spoken command (Urdu, Roman Urdu, Hindi or English) for a phone assistant into JSON.
-Reply with JSON only: {"type": one of ${TYPES.join('|')}, "contact"?: name, "message"?: text to send or remind, "time"?: "HH:MM" 24h, "app"?: app name, "query"?: search words (or "kal"/"aaj" for weather), "state"?: on|off|up|down|mute|max}.
+Reply with JSON only: {"type": one of ${TYPES.join('|')}, "contact"?: name, "message"?: text to send or remind, "time"?: "HH:MM" 24h, "app"?: app name, "query"?: search words (or "kal"/"aaj" for weather), "state"?: on|off|up|down|mute|max, "seconds"?: number of seconds for "X minute baad" timers/reminders, "level"?: volume percent 0-100}.
 Use "unknown" if it is not one of these commands. Keep names and message text in the speaker's own words.`;
 
 function parseJson(text) {
