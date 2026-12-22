@@ -1,0 +1,7 @@
+{
+  "name": "awaaz-actions",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Awaaz local Expo module: real phone actions (alarm, timer, open app, torch, volume, settings panels).",
+  "main": "index.ts"
+}
