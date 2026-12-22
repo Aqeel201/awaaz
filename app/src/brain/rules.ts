@@ -40,6 +40,8 @@ const MORE = W('barha[a-z]*|zyada|ziada|tez|up|increase|بڑھاو|बढ़ा�
 const LESS = W('kam|ghata[a-z]*|down|decrease|dheema|dheemi|کم|कम');
 const FULL = W('full|max|puri|poori');
 const MUTE = W('mute|silent|band|بند|बंद');
+const UNMUTE = W('unmute|un mute');
+const TIMER = W('timer|ٹائمر|टाइमर');
 
 /** "subah 6 baje", "6:30", "raat 10 baje", "6 pm" → 24h "HH:MM"; undefined when no time is spoken. */
 export function parseTime(t: string): string | undefined {
@@ -60,8 +62,67 @@ export function parseTime(t: string): string | undefined {
   return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
 }
 
+/** Spoken counting words (Roman Urdu / Hindi / English) → number, for "das minute baad". */
+const NUMBER_WORDS: Record<string, number> = {
+  ek: 1, aik: 1, one: 1, do: 2, two: 2, teen: 3, three: 3, char: 4, chaar: 4, four: 4, paanch: 5, panch: 5, five: 5,
+  chhe: 6, che: 6, chay: 6, six: 6, saat: 7, seven: 7, aath: 8, eight: 8, nau: 9, nine: 9,
+  das: 10, dus: 10, ten: 10, pandrah: 15, pandra: 15, fifteen: 15, bees: 20, twenty: 20, pachees: 25, pachis: 25,
+  tees: 30, thirty: 30, chalees: 40, chalis: 40, forty: 40, pachaas: 50, pachas: 50, fifty: 50,
+};
+const UNIT_SECONDS: [RegExp, number][] = [
+  [/^(sec|secs|second|seconds|sakand|سیکنڈ|सेकंड)$/, 1],
+  [/^(min|mins|minute|minutes|minat|mint|منٹ|मिनट)$/, 60],
+  [/^(ghanta|ghante|ghanty|ghantay|hour|hours|hr|hrs|گھنٹہ|گھنٹے|घंटा|घंटे)$/, 3600],
+];
+
+/**
+ * "10 minute baad", "das minute mein", "aadhe ghante baad", "1 ghanta 30 minute", "30 sec" → seconds.
+ * Undefined when the sentence holds no duration (then a clock time like "5 baje" may apply).
+ */
+export function parseDuration(text: string): number | undefined {
+  const t = normalize(text);
+  if (/(^|\s)(aadh[ae]|adh[ae]|half an?|half)\s+(ghant[ae]y?|ghanta|hour)/.test(t)) return 1800;
+  if (/(^|\s)(dedh|derh)\s+(ghant[ae]y?|ghanta|hour)/.test(t)) return 5400;
+  const tokens = t.split(' ');
+  let total = 0;
+  for (let i = 1; i < tokens.length; i++) {
+    const unit = UNIT_SECONDS.find(([re]) => re.test(tokens[i]));
+    if (!unit) continue;
+    const prev = tokens[i - 1];
+    const n = /^\d{1,4}$/.test(prev) ? Number(prev) : NUMBER_WORDS[prev];
+    if (!n || n <= 0) continue;
+    total += n * unit[1];
+  }
+  return total > 0 && total <= 86_400 ? total : undefined;
+}
+
+/** "volume 50%" / "volume 50 percent" / "awaaz aadhi" / "volume 7" (out of 10) → percent 0..100. */
+export function parseLevel(text: string): number | undefined {
+  const t = normalize(text);
+  if (/(^|\s)(aadhi|adhi|aadha|half)(\s|$)/.test(t)) return 50;
+  const pct = t.match(/(\d{1,3})\s*(%|percent|fisad|feesad)/);
+  if (pct) return Math.min(100, Number(pct[1]));
+  const n = t.match(/(^|\s)(\d{1,3})(\s|$)/);
+  if (!n) return undefined;
+  const v = Number(n[2]);
+  if (v <= 10) return v * 10;
+  return v <= 100 ? v : undefined;
+}
+
 const CAPS = (s: string) => s.replace(/(^|\s)(\S)/g, (_, a: string, b: string) => a + b.toUpperCase());
 const squash = (s: string) => s.replace(/\s+/g, ' ').trim();
+const sentenceCase = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** Drops time / duration / filler words from a reminder text ("10 minute baad chai" → "chai"). */
+function stripWhen(s: string): string {
+  return squash(
+    s
+      .replace(/(\d{1,4}|[a-z]+)\s+(sec|secs|seconds?|minutes?|mins?|minat|mint|ghant[ae]y?|ghanta|hours?|hrs?)(\s+(baad|bad|mein|men|me|later))?/g, ' ')
+      .replace(/(aadh[ae]|adh[ae]|dedh|derh)\s+ghant[ae]y?(\s+(baad|bad|mein))?/g, ' ')
+      .replace(/\d{1,2}(:\d{2})?\s*(baje|bje|am|pm)?/g, ' ')
+      .replace(/(^|\s)(kal|aaj|subah|shaam|sham|raat|dopahar|baje|baad|mujhe|mujhay|mujhko|zara|ek|set|karo|kar|do|dena|lagao|laga|lga|please|ka|ki|ke)(?=\s|$)/g, ' '),
+  );
+}
 
 /** "ali ko ..." → "Ali": the 1–3 words before " ko ". */
 function contactBefore(t: string): string | undefined {
@@ -86,25 +147,40 @@ export function parseRules(input: string): Intent | null {
   if (WORD.whatsapp.test(t) && !WORD.open.test(t)) {
     return { type: 'whatsapp', contact: contactBefore(t), message: messageAfter(t), source: src };
   }
-  if (WORD.youtube.test(t) && (WORD.search.test(t) || /(^|\s)(par|pe|per|pr|mein)\s/.test(t)) && !WORD.open.test(t)) {
-    const q = squash(t.replace(WORD.youtube, ' ').replace(/\b(par|pe|per|pr|mein|search|dhundo|dhoondo|talash|karo|kar do|lagao|chalao|dikhao)\b/g, ' '));
-    return { type: 'search_youtube', query: q || undefined, source: src };
+  if (WORD.youtube.test(t)) {
+    const onYoutube = /(^|\s)(par|pe|per|pr|mein)\s/.test(t);
+    const q = squash(t.replace(WORD.youtube, ' ').replace(/\b(par|pe|per|pr|mein|search|dhundo|dhoondo|talash|karo|kar do|lagao|chalao|chala do|dikhao|kholo|khol|open)\b/g, ' '));
+    // "youtube par naat chalao" / "youtube par naat search karo" → search; "youtube kholo" → open the app.
+    if ((onYoutube && q) || (WORD.search.test(t) && !WORD.open.test(t))) return { type: 'search_youtube', query: q || undefined, source: src };
   }
   if (WORD.torch.test(t)) return { type: 'torch', state: OFF.test(t) ? 'off' : 'on', source: src };
   if (WORD.wifi.test(t)) return { type: 'wifi', state: OFF.test(t) ? 'off' : 'on', source: src };
   if (WORD.bluetooth.test(t)) return { type: 'bluetooth', state: OFF.test(t) ? 'off' : 'on', source: src };
   if (WORD.weather.test(t)) return { type: 'weather', query: /kal|tomorrow|کل|कल/.test(t) ? 'kal' : 'aaj', source: src };
 
-  if (WORD.volume.test(t) && (MORE.test(t) || LESS.test(t) || FULL.test(t) || MUTE.test(t))) {
-    const state = MUTE.test(t) ? 'mute' : FULL.test(t) ? 'max' : LESS.test(t) ? 'down' : 'up';
-    return { type: 'volume', state, source: src };
+  if (UNMUTE.test(t)) return { type: 'volume', state: 'on', source: src };
+  if (WORD.volume.test(t)) {
+    const level = parseLevel(t);
+    if (level !== undefined && !MORE.test(t) && !LESS.test(t)) return { type: 'volume', state: 'set', level, source: src };
+    if (MORE.test(t) || LESS.test(t) || FULL.test(t) || MUTE.test(t)) {
+      const state = MUTE.test(t) ? 'mute' : FULL.test(t) ? 'max' : LESS.test(t) ? 'down' : 'up';
+      return { type: 'volume', state, source: src };
+    }
   }
 
-  if (WORD.alarm.test(t)) return { type: 'alarm', time: parseTime(t), source: src };
+  const timerWord = TIMER.test(t);
+  if (WORD.alarm.test(t) || timerWord) {
+    const seconds = parseDuration(t);
+    if (seconds) return { type: timerWord ? 'reminder' : 'alarm', seconds, source: src };
+    if (timerWord) return { type: 'reminder', source: src };
+    return { type: 'alarm', time: parseTime(t), source: src };
+  }
   if (WORD.reminder.test(t)) {
-    const m = t.match(/^(.+?)\s+(?:ka|ki|ke)?\s*(?:reminder|yaad dila[a-z]*|yaad rakh[a-z]*)/);
-    const what = m?.[1] ? squash(m[1].replace(/\b(mujhe|mujhay|mujhko|zara|ek|set|karo|kar do)\b/g, ' ')) : '';
-    return { type: 'reminder', time: parseTime(t), message: what ? CAPS(what) : undefined, source: src };
+    const seconds = parseDuration(t);
+    const after = t.match(/(?:reminder|yaad dila[a-z]*|yaad kara[a-z]*|remind me|remind)\s+(?:dena|do|karna|karo|dilana)?\s*(?:ke|ki|keh|kay|to|that)\s+(.+)$/);
+    const before = t.match(/^(.+?)\s+(?:ka|ki|ke)?\s*(?:reminder|yaad dila[a-z]*|yaad kara[a-z]*|yaad rakh[a-z]*|remind)/);
+    const what = stripWhen(after?.[1] ?? before?.[1] ?? '');
+    return { type: 'reminder', time: seconds ? undefined : parseTime(t), seconds, message: what ? sentenceCase(what) : undefined, source: src };
   }
 
   if (WORD.call.test(t) && !WORD.sms.test(t)) {

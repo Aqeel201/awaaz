@@ -1,6 +1,6 @@
 import type { Intent } from './intents';
 import { askLlm } from './llm';
-import { parseRules } from './rules';
+import { parseDuration, parseLevel, parseRules } from './rules';
 
 export * from './intents';
 export { parseRules } from './rules';
@@ -15,5 +15,18 @@ export async function parseIntent(text: string, llm: (t: string) => Promise<Inte
   const local = parseRules(text);
   if (local) return local;
   const remote = await llm(text).catch(() => null);
-  return remote ?? { type: 'unknown', source: 'rules' };
+  return remote ? enrich(remote, text) : { type: 'unknown', source: 'rules' };
+}
+
+/** Fills what the LLM left out but the sentence clearly says ("10 minute baad", "volume 50%"). */
+export function enrich(i: Intent, text: string): Intent {
+  if ((i.type === 'reminder' || i.type === 'alarm') && !i.time && !i.seconds) {
+    const seconds = parseDuration(text);
+    if (seconds) return { ...i, seconds };
+  }
+  if (i.type === 'volume' && !i.state) {
+    const level = parseLevel(text);
+    if (level !== undefined) return { ...i, state: 'set', level };
+  }
+  return i;
 }

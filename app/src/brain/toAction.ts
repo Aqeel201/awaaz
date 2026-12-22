@@ -1,6 +1,7 @@
 /**
  * Intent → the data the Thinking / Confirm / Done / Chat screens read (DemoAction shape).
- * Day 5 swaps the "Din 5 mein asal" notes for real actions; the screens stay as they are.
+ * Day 5: the action carries its intent; src/actions/execute.ts runs it for real and the Done
+ * screen shows that real result (the `done` here is only the tile/icon and a fallback).
  */
 import type { IconName } from '../components/Icon';
 import type { DemoAction } from '../flow/model';
@@ -13,6 +14,11 @@ const hhmm12 = (t: string) => {
   const [h, m] = t.split(':').map(Number);
   return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`;
 };
+const dur = (s: number) => (s % 3600 === 0 ? `${s / 3600} ghanta` : s >= 60 ? `${Math.round(s / 60)} minute` : `${s} second`);
+
+/** Kinds Thinking runs straight away (no confirm sheet). Call / SMS / WhatsApp always ask first. */
+export const DIRECT_KINDS = ['alarm', 'reminder', 'open_app', 'search_google', 'search_youtube', 'torch', 'volume', 'wifi', 'bluetooth'] as const;
+export const isDirect = (k: string) => (DIRECT_KINDS as readonly string[]).includes(k);
 const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 interface Plain {
@@ -26,9 +32,9 @@ interface Plain {
 function plain(i: Intent): Plain {
   switch (i.type) {
     case 'alarm':
-      return { label: 'Alarm', icon: 'alarm', tile: 'coral', result: i.time ? `Alarm · ${hhmm12(i.time)}` : 'Alarm (waqt batana hoga)' };
+      return { label: i.seconds ? 'Timer' : 'Alarm', icon: 'alarm', tile: 'coral', result: i.seconds ? `Timer · ${dur(i.seconds)}` : i.time ? `Alarm · ${hhmm12(i.time)}` : 'Alarm (waqt nahi bataya)' };
     case 'reminder':
-      return { label: 'Reminder', icon: 'bell', tile: 'coral', result: `Reminder${i.message ? ` · ${i.message}` : ''}${i.time ? ` · ${hhmm12(i.time)}` : ''}` };
+      return { label: 'Reminder', icon: 'bell', tile: 'coral', result: `Reminder${i.message ? ` · ${i.message}` : ''}${i.seconds ? ` · ${dur(i.seconds)} baad` : i.time ? ` · ${hhmm12(i.time)}` : ''}` };
     case 'open_app':
       return { label: 'App kholna', icon: 'open', tile: 'teal', result: `${i.app ?? 'App'} kholna` };
     case 'search_google':
@@ -38,11 +44,11 @@ function plain(i: Intent): Plain {
     case 'torch':
       return { label: 'Torch', icon: 'sun', tile: 'teal', result: `Torch ${i.state === 'off' ? 'band' : 'on'}` };
     case 'volume':
-      return { label: 'Volume', icon: 'volume', tile: 'teal', result: `Volume ${{ up: 'barhao', down: 'kam karo', mute: 'mute', max: 'full', on: 'barhao', off: 'mute' }[i.state ?? 'up']}` };
+      return { label: 'Volume', icon: 'volume', tile: 'teal', result: i.state === 'set' && i.level !== undefined ? `Volume ${i.level}%` : `Volume ${{ up: 'barhao', down: 'kam karo', mute: 'mute', max: 'full', on: 'on (unmute)', off: 'mute', set: 'set' }[i.state ?? 'up']}` };
     case 'wifi':
-      return { label: 'Wi-Fi', icon: 'globe', tile: 'teal', result: `Wi-Fi ${i.state === 'off' ? 'band' : 'on'} (settings kholi jayengi)` };
+      return { label: 'Wi-Fi', icon: 'globe', tile: 'teal', result: `Wi-Fi ${i.state === 'off' ? 'band' : 'on'} · settings` };
     case 'bluetooth':
-      return { label: 'Bluetooth', icon: 'globe', tile: 'teal', result: `Bluetooth ${i.state === 'off' ? 'band' : 'on'} (settings kholi jayengi)` };
+      return { label: 'Bluetooth', icon: 'globe', tile: 'teal', result: `Bluetooth ${i.state === 'off' ? 'band' : 'on'} · settings` };
     default:
       return { label: 'Command', icon: 'sparkle', tile: 'teal', result: 'Command' };
   }
@@ -51,7 +57,7 @@ function plain(i: Intent): Plain {
 /** Builds the screen data for an intent heard as `phrase`. Messaging kinds get a confirm sheet. */
 export function intentToAction(i: Intent, phrase: string): DemoAction {
   const via = i.source === 'rules' ? '' : ' (AI)';
-  const base = { phrase, needsInternet: false } as const;
+  const base = { phrase, needsInternet: false, intent: i } as const;
 
   if (i.type === 'whatsapp' || i.type === 'sms' || i.type === 'call') {
     const name = i.contact ?? 'Contact';
@@ -61,18 +67,16 @@ export function intentToAction(i: Intent, phrase: string): DemoAction {
     const icon: IconName = wa ? 'wa' : call ? 'phone' : 'chat';
     const tile = wa ? 'green' : 'teal';
     const msg = i.message ? sentence(i.message) : undefined;
-    const enc = encodeURIComponent(msg ?? '');
     return {
       ...base,
       kind: i.type,
-      openUrl: wa ? `whatsapp://send?text=${enc}` : call ? 'tel:' : `sms:?body=${enc}`,
       steps: [`Matlab samjha: ${label}${via}`, i.contact ? `Contact: ${name}` : 'Contact naam batana hoga', call ? 'Call tayyar ho rahi hai' : 'Message tayyar ho raha hai'],
       confirm: {
         title: label,
         sub: wa ? 'WhatsApp khulega, message likha hoga' : call ? 'Dialer khulega' : 'SMS app khulegi, message likha hoga',
         tileIcon: icon,
         tile,
-        recipient: { name, initial: name.charAt(0).toUpperCase(), color: colorFor(name), number: 'Number Din 8 (contacts sync) mein judega' },
+        recipient: { name, initial: name.charAt(0).toUpperCase(), color: colorFor(name), number: call ? 'Number aap dialer mein chunenge' : wa ? 'Chat aap WhatsApp mein chunenge' : 'Number aap SMS app mein chunenge' },
         message: call ? undefined : msg ?? 'Message batana hoga',
         question: call ? 'Call laga doon?' : 'Bhej doon?',
         sendLabel: call ? 'Haan, call karo' : 'Haan, bhej do',
@@ -117,9 +121,10 @@ export function intentToAction(i: Intent, phrase: string): DemoAction {
   return {
     ...base,
     kind: i.type,
-    steps: [`Matlab samjha: ${p.label}${via}`, 'Tafseel mil gayi', 'Tayyar'],
+    steps: [`Matlab samjha: ${p.label}${via}`, p.result, 'Kaam ho raha hai'],
     confirm: null,
-    done: { title: 'Samajh gaya!', sub: 'Asal action Din 5 mein judega', receiptLine: p.result, receiptStatus: 'Samajh liya', tileIcon: p.icon, tile: p.tile === 'coral' ? 'teal' : p.tile },
-    chat: { heard: phrase, cardTitle: p.label, cardBody: p.result, status: 'Samajh liya', tileIcon: p.icon, tile: p.tile },
+    // Fallback only: Done shows the real result from src/actions/execute.ts.
+    done: { title: p.label, sub: 'Chal raha hai…', receiptLine: p.result, receiptStatus: 'Chal raha hai', tileIcon: p.icon, tile: p.tile === 'coral' ? 'teal' : p.tile },
+    chat: { heard: phrase, cardTitle: p.label, cardBody: p.result, status: 'Chal raha hai', tileIcon: p.icon, tile: p.tile },
   };
 }
