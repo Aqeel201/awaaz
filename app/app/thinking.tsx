@@ -5,10 +5,12 @@ import { Animated, Easing, Pressable, View } from 'react-native';
 import { Icon } from '../src/components';
 import { AppHeader, DText, DesignOrb, FloatCard } from '../src/components/main';
 import { ScreenBackground } from '../src/components/onboarding';
+import { runAction } from '../src/actions/execute';
 import { intentToAction, parseIntent } from '../src/brain';
+import { isDirect } from '../src/brain/toAction';
 import { weatherReply } from '../src/brain/weather';
 import { addMessages, newId } from '../src/chat/store';
-import { getCurrentAction, getHeard, isLive, isOnline, setActionObject } from '../src/flow/model';
+import { getCurrentAction, getHeard, isLive, isOnline, setActionObject, setActionResult } from '../src/flow/model';
 import { useDesignFrame } from '../src/layout';
 import { useTheme } from '../src/theme';
 
@@ -101,6 +103,18 @@ export default function Thinking() {
       return () => clearTimeout(t);
     }
     if (cancelled.current) return;
+    // Day 5: commands that need no confirmation run now, for real; Done shows what really happened.
+    if (!action.confirm && action.intent && isDirect(action.kind)) {
+      let alive = true;
+      runAction(action.intent).then(r => {
+        if (!alive || cancelled.current) return;
+        setActionResult(r);
+        router.replace('/done');
+      });
+      return () => {
+        alive = false;
+      };
+    }
     router.replace(action.confirm ? '/confirm' : action.done ? '/done' : '/chat');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [progress, online]);
