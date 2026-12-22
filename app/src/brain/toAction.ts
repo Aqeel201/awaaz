@@ -98,7 +98,8 @@ export function intentToAction(i: Intent, phrase: string): DemoAction {
   }
 
   if (i.type === 'weather') {
-    return { ...base, kind: 'weather', needsInternet: true, steps: [`Matlab samjha: Mausam ka sawal${via}`, 'Jagah mili: Aap ka sheher', 'Tayyar'], confirm: null, done: { title: 'Samajh gaya!', sub: 'Mausam ka jawab abhi judna baqi hai', receiptLine: `Mausam · ${i.query === 'kal' ? 'kal' : 'aaj'}`, receiptStatus: 'Samajh liya', tileIcon: 'cloud', tile: 'teal' }, chat: { heard: phrase, cardTitle: 'Mausam', cardBody: `Mausam · ${i.query === 'kal' ? 'kal' : 'aaj'}`, status: 'Samajh liya', tileIcon: 'cloud', tile: 'teal' } };
+    // The answer is fetched on Thinking and written to Chat as Awaaz's reply.
+    return { ...base, kind: 'weather', needsInternet: true, weatherDay: i.query === 'kal' ? 'kal' : 'aaj', steps: [`Matlab samjha: Mausam ka sawal${via}`, 'Jagah: Skardu', 'Jawab tayyar'], confirm: null, done: null, chat: null };
   }
 
   if (i.type === 'unknown') {

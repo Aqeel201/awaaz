@@ -23,6 +23,8 @@ export interface DemoAction {
   /** Confirm sheet content (null for answers that need no confirmation). */
   /** Link that really does the action on the phone (opens WhatsApp / dialer / SMS). */
   openUrl?: string;
+  /** Weather question: which day to answer in Chat. */
+  weatherDay?: 'aaj' | 'kal';
   confirm: null | {
     title: string;
     sub: string;
