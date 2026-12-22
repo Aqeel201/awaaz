@@ -15,7 +15,11 @@ export type ChatMessage =
 
 export const CHAT_KEY = 'awaaz.chat.v1';
 
-/** The design's sample conversation (screen 13), shown once on first run so the screen is not empty. */
+/**
+ * The design's sample conversation (screen 13). Days 3–4 seeded it on first run; since Day 5 new
+ * installs start empty, and `withoutDemoSeed` removes these exact untouched demo lines from
+ * older installs (it never touches anything the user really said or did).
+ */
 export function sampleHistory(now: number): ChatMessage[] {
   const t = (m: number) => now - m * 60_000;
   return [
@@ -26,6 +30,21 @@ export function sampleHistory(now: number): ChatMessage[] {
     { id: 's5', at: t(10), role: 'user', text: 'Kal mausam kaisa hoga?', seconds: 2 },
     { id: 's6', at: t(10), role: 'assistant', text: 'Kal Skardu mein dhoop rahegi: din mein 4°C, raat ko −8°C.' },
   ];
+}
+
+const SEED_IDS = new Set(['s1', 's2', 's3', 's4', 's5', 's6']);
+/** Compares a stored message with the seed line of the same id (ignoring its timestamp). */
+function isUntouchedSeed(m: ChatMessage): boolean {
+  if (!SEED_IDS.has(m.id)) return false;
+  const seed = sampleHistory(0).find(x => x.id === m.id);
+  if (!seed) return false;
+  const strip = ({ at: _at, ...rest }: ChatMessage) => JSON.stringify(rest, Object.keys(rest).sort());
+  return strip(seed) === strip(m);
+}
+
+/** Old installs: drop the untouched demo seed (Ali Raza etc.); keep every real message. */
+export function withoutDemoSeed(list: ChatMessage[]): ChatMessage[] {
+  return list.filter(m => !isUntouchedSeed(m));
 }
 
 export function parseHistory(raw: string | null | undefined): ChatMessage[] | null {
@@ -50,19 +69,20 @@ const save = () => AsyncStorage.setItem(CHAT_KEY, JSON.stringify(messages)).catc
 
 export const newId = () => `m${Date.now().toString(36)}${(seq++).toString(36)}`;
 
-export function loadChat(now = Date.now()): Promise<void> {
+export function loadChat(): Promise<void> {
   if (loaded) return Promise.resolve();
   if (!loading) {
     loading = AsyncStorage.getItem(CHAT_KEY)
       .then(raw => {
         const parsed = parseHistory(raw);
-        messages = parsed ?? sampleHistory(now);
+        const clean = parsed ? withoutDemoSeed(parsed) : [];
+        // Merge with anything added while loading (addMessages before load finished).
+        messages = [...clean, ...messages.filter(m => !clean.some(c => c.id === m.id))];
         loaded = true;
-        if (!parsed) save();
+        if (parsed && clean.length !== parsed.length) save();
         emit();
       })
       .catch(() => {
-        messages = sampleHistory(now);
         loaded = true;
         emit();
       });
