@@ -1,6 +1,32 @@
 # Awaaz — Progress (live)
 
-_Last update: 2026-12-20 · branch `fix/2026-12-20-tts-fallback` → `main`_
+_Last update: 2026-12-22 · branch `feat/2026-12-22-real-actions` → `main` · v0.1.3 (versionCode 4)_
+
+## ✅ Din 5 (2026-12-22, v0.1.3 APK): Asli kaam, koi jhoota "ho gaya" nahi
+
+- **Alarm:** "subah 6 baje alarm lagao" → phone ki Clock app 6:00 AM bhar kar khulti hai. Waqt na bataya to Clock app khulti hai aur saaf likha aata hai "waqt samajh nahi aaya".
+- **Reminder / timer:** "10 minute baad chai ka reminder" → Clock app mein 10 minute ka timer ("Reminder: Chai"). "5 baje dawai ka reminder" → 5:00 PM ka alarm us naam se. Waqt na ho to Awaaz poochti hai "Kab yaad dilaun?".
+- **App kholo:** "YouTube kholo", "WhatsApp kholo", camera, settings, gallery, calculator, JazzCash, Easypaisa, Daraz… (45 naam + Urdu/Hindi likhai + phone par installed apps ke naam). App na ho to Play Store mein dhoond deti hai aur saaf kehti hai "nahi mili".
+- **Google / YouTube search:** "google par urdu shayari search karo", "youtube par naat chalao".
+- **Torch:** on / band, asli flash light (koi permission nahi chahiye). "Undo" se wapas.
+- **Volume:** barhao / kam / mute / unmute / full / "volume 50%" / "awaaz aadhi". System ka volume bar dikhta hai, Done par asal % aata hai. "Undo" se purana volume.
+- **Wi-Fi / Bluetooth:** settings panel khulta hai. Imandari se: Android naye phones par apps ko Wi-Fi/Bluetooth khud on/off nahi karne deta, isliye Awaaz settings khol deti hai.
+- **Call / SMS / WhatsApp:** confirm sheet ke baad hi dialer / SMS / WhatsApp (message likha hua) khulta hai; Call/Send aap dabate hain. Confirm sheet par **Edit / Badlein** ab kaam karte hain (naam aur message wahin badlein).
+- **Done screen:** sirf wahi likhta hai jo sach mein hua ("Torch on ho gayi", "Clock app khuli") ya wajah ke saath "nahi hua" (jaise "Is phone mein flash light nahi hai").
+- **Chat:** demo baatein (Ali Raza waghera) hata di. Naye install par chat khaali. Purane install mein sirf woh demo lines hatti hain jo bilkul waisi hi thi; aap ki asal baatein mehfooz.
+- **Permissions:** in kaamon ke liye koi naya runtime permission nahi (alarm = install-time `SET_ALARM`, torch/volume ko permission nahi chahiye). Contacts / notifications abhi nahi maange; jab maangenge (Din 8) to pehle Roman Urdu mein wajah.
+- **Tests:** 230 se 275 ✅, typecheck ✅. Native code naya hai, isliye naya APK (0.1.3, versionCode 4, runtime 0.1.3).
+
+### 📘 Seekho: apna chhota native module (Kotlin)
+- **Files:** `app/modules/awaaz-actions/` (Kotlin + `index.ts`), `app/src/actions/execute.ts`
+- **Concept:** Expo local module `modules/` folder se khud link hota hai. Kotlin function status code lautata hai ("ok", "no_app", "busy"), JS us ko Roman Urdu jumle mein badalta hai. Purane APK mein module nahi hota to `requireOptionalNativeModule` `null` deta hai aur Awaaz kehti hai "naya APK install karein" — crash nahi.
+```kotlin
+Function("setTorch") { on: Boolean -> setTorch(on) }   // CameraManager.setTorchMode
+```
+
+### 📘 Seekho: Android 11+ "package visibility"
+- **File:** `app/modules/awaaz-actions/android/src/main/AndroidManifest.xml`
+- **Concept:** Android 11 se apps doosri apps ki list nahi dekh saktin jab tak manifest mein `<queries>` na ho. `MAIN/LAUNCHER` query se Awaaz sirf launcher wali apps dekhti hai (QUERY_ALL_PACKAGES ki zaroorat nahi, Play Store bhi khush).
 
 ## ✅ Din 4 (2026-12-22, OTA #4): Awaaz ab sunti hai
 
