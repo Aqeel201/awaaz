@@ -4,7 +4,7 @@ import { Pressable, View } from 'react-native';
 import { Icon, ModeSwitch } from '../../src/components';
 import { AppHeader, DText, DesignOrb, FloatCard, SuggestChip } from '../../src/components/main';
 import { ScreenBackground } from '../../src/components/onboarding';
-import { OWNER_NAME, setCurrentAction, startLive, type DemoKind } from '../../src/flow/model';
+import { DEMO_ACTIONS, OWNER_NAME, setHeard, startLive, type DemoKind } from '../../src/flow/model';
 import { useDesignFrame } from '../../src/layout';
 import { wakePhrase, useOnboarding } from '../../src/onboarding';
 import { useTheme } from '../../src/theme';
@@ -18,8 +18,13 @@ export default function Home() {
 
   /** No kind = real microphone (Day 4); a chip plays its demo phrase. */
   const listen = (kind?: DemoKind) => {
-    if (kind) setCurrentAction(kind);
-    else startLive();
+    startLive();
+    if (kind) {
+      // A suggestion chip runs its phrase through the real brain (no demo playback).
+      setHeard(DEMO_ACTIONS[kind].phrase);
+      router.push('/thinking');
+      return;
+    }
     router.push('/listening');
   };
 

@@ -1,0 +1,9 @@
+name: OTA update (production)
+jobs:
+  publish:
+    name: Publish OTA
+    type: update
+    environment: production
+    params:
+      branch: production
+      platform: android

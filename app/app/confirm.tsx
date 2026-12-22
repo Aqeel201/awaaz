@@ -1,5 +1,5 @@
 import { Redirect, useRouter } from 'expo-router';
-import { Alert, Pressable, View } from 'react-native';
+import { Alert, Linking, Pressable, View } from 'react-native';
 
 import { Button, Text } from '../src/components';
 import { AppHeader, DIcon, DText, DesignOrb, WEIGHT, useTileColors } from '../src/components/main';
@@ -95,7 +95,18 @@ export default function Confirm() {
           testID="btn-send"
           label={c.sendLabel}
           icon={c.sendIcon}
-          onPress={() => router.replace('/done')}
+          onPress={async () => {
+            const url = action.openUrl;
+            if (url) {
+              try {
+                await Linking.openURL(url);
+              } catch {
+                Alert.alert('Nahi khula', 'Ye app phone par nahi mili.');
+                return;
+              }
+            }
+            router.replace('/done');
+          }}
           style={{ position: 'absolute', left: f.x(140), top: f.y(682), width: f.x(230) }}
         />
         <Pressable testID="btn-cancel" accessibilityRole="button" accessibilityLabel="Cancel" onPress={cancel} hitSlop={12} style={{ position: 'absolute', left: f.x(95), width: f.x(200), top: f.y(750), height: 32 * f.ky }} />

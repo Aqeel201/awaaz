@@ -1,7 +1,7 @@
 import { Redirect, Tabs, useRouter } from 'expo-router';
 
 import { TabBar, type TabKey } from '../../src/components';
-import { setCurrentAction } from '../../src/flow/model';
+import { startLive } from '../../src/flow/model';
 import { useOnboarding } from '../../src/onboarding';
 
 const ROUTE_TO_TAB: Record<string, TabKey> = { chat: 'chat', index: 'awaaz', routines: 'routines' };
@@ -20,7 +20,7 @@ export default function TabsLayout() {
         <TabBar
           active={ROUTE_TO_TAB[state.routes[state.index]?.name ?? 'index'] ?? 'awaaz'}
           onMicPress={() => {
-            setCurrentAction('whatsapp');
+            startLive();
             router.push('/listening');
           }}
           onTabPress={tab => {

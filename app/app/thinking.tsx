@@ -6,6 +6,8 @@ import { Icon } from '../src/components';
 import { AppHeader, DText, DesignOrb, FloatCard } from '../src/components/main';
 import { ScreenBackground } from '../src/components/onboarding';
 import { intentToAction, parseIntent } from '../src/brain';
+import { weatherReply } from '../src/brain/weather';
+import { addMessages, newId } from '../src/chat/store';
 import { getCurrentAction, getHeard, isLive, isOnline, setActionObject } from '../src/flow/model';
 import { useDesignFrame } from '../src/layout';
 import { useTheme } from '../src/theme';
@@ -58,9 +60,16 @@ export default function Thinking() {
     if (!live) return;
     let alive = true;
     const text = getHeard();
-    parseIntent(text).then(intent => {
+    parseIntent(text).then(async intent => {
       if (!alive) return;
-      setActionObject(intentToAction(intent, text));
+      const a = intentToAction(intent, text);
+      if (a.weatherDay) {
+        const reply = await weatherReply(a.weatherDay);
+        if (!alive) return;
+        const now = Date.now();
+        addMessages({ id: newId(), at: now, role: 'user', text }, { id: newId(), at: now + 1, role: 'assistant', text: reply });
+      }
+      setActionObject(a);
       setParsed(true);
     });
     return () => {
