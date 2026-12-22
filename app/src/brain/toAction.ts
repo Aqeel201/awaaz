@@ -61,13 +61,15 @@ export function intentToAction(i: Intent, phrase: string): DemoAction {
     const icon: IconName = wa ? 'wa' : call ? 'phone' : 'chat';
     const tile = wa ? 'green' : 'teal';
     const msg = i.message ? sentence(i.message) : undefined;
+    const enc = encodeURIComponent(msg ?? '');
     return {
       ...base,
       kind: i.type,
+      openUrl: wa ? `whatsapp://send?text=${enc}` : call ? 'tel:' : `sms:?body=${enc}`,
       steps: [`Matlab samjha: ${label}${via}`, i.contact ? `Contact: ${name}` : 'Contact naam batana hoga', call ? 'Call tayyar ho rahi hai' : 'Message tayyar ho raha hai'],
       confirm: {
         title: label,
-        sub: wa ? 'Accessibility se bheja jayega' : call ? 'Seedha call lagayi jayegi' : 'SMS se bheja jayega',
+        sub: wa ? 'WhatsApp khulega, message likha hoga' : call ? 'Dialer khulega' : 'SMS app khulegi, message likha hoga',
         tileIcon: icon,
         tile,
         recipient: { name, initial: name.charAt(0).toUpperCase(), color: colorFor(name), number: 'Number Din 8 (contacts sync) mein judega' },
@@ -77,18 +79,18 @@ export function intentToAction(i: Intent, phrase: string): DemoAction {
         sendIcon: call ? 'phone' : 'send',
       },
       done: {
-        title: call ? 'Call lag rahi hai' : 'Bhej diya!',
-        sub: call ? `${name} ko phone mila diya` : `${name} ko ${wa ? 'WhatsApp' : 'SMS'} par chala gaya`,
+        title: call ? 'Dialer khul gaya' : wa ? 'WhatsApp khul gaya' : 'SMS khul gaya',
+        sub: call ? `${name} ka number chun kar call karein` : `${name} ko chun kar Send dabayein`,
         receiptLine: call ? `Phone call · ${name}` : `“${msg ?? ''}”`,
-        receiptStatus: call ? 'Dial ho rahi hai' : 'Delivered',
+        receiptStatus: call ? 'Dialer khula' : 'Message likh diya, aap bhejein',
         tileIcon: icon,
         tile,
       },
       chat: {
         heard: phrase,
         cardTitle: `${wa ? 'WhatsApp' : call ? 'Call' : 'SMS'} · ${name}`,
-        cardBody: call ? 'Seedha call lagayi' : `“${msg ?? ''}”`,
-        status: call ? 'Call lag gayi' : 'Bhej diya',
+        cardBody: call ? 'Dialer khola' : `“${msg ?? ''}”`,
+        status: call ? 'Dialer khola' : wa ? 'WhatsApp khola' : 'SMS khola',
         tileIcon: icon,
         tile,
       },
@@ -96,7 +98,7 @@ export function intentToAction(i: Intent, phrase: string): DemoAction {
   }
 
   if (i.type === 'weather') {
-    return { ...base, kind: 'weather', needsInternet: true, steps: [`Matlab samjha: Mausam ka sawal${via}`, 'Jagah mili: Aap ka sheher', 'Jawab tayyar ho raha hai'], confirm: null, done: null, chat: null };
+    return { ...base, kind: 'weather', needsInternet: true, steps: [`Matlab samjha: Mausam ka sawal${via}`, 'Jagah mili: Aap ka sheher', 'Tayyar'], confirm: null, done: { title: 'Samajh gaya!', sub: 'Mausam ka jawab abhi judna baqi hai', receiptLine: `Mausam · ${i.query === 'kal' ? 'kal' : 'aaj'}`, receiptStatus: 'Samajh liya', tileIcon: 'cloud', tile: 'teal' }, chat: { heard: phrase, cardTitle: 'Mausam', cardBody: `Mausam · ${i.query === 'kal' ? 'kal' : 'aaj'}`, status: 'Samajh liya', tileIcon: 'cloud', tile: 'teal' } };
   }
 
   if (i.type === 'unknown') {

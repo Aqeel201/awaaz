@@ -5,15 +5,15 @@ import { Alert, Pressable, ScrollView, TextInput, View, type ScrollViewInstance 
 import { Icon, Text } from '../../src/components';
 import { DText, RoundButton, WEIGHT, useTileColors } from '../../src/components/main';
 import { ScreenBackground } from '../../src/components/onboarding';
-import { addMessages, clearChat, dayLabel, newId, useChat, type ChatMessage } from '../../src/chat/store';
-import { setCurrentAction } from '../../src/flow/model';
+import { clearChat, dayLabel, useChat, type ChatMessage } from '../../src/chat/store';
+import { startLive, setHeard } from '../../src/flow/model';
 import { useDesignFrame } from '../../src/layout';
 import { useTheme } from '../../src/theme';
 
 const WAVE = [4, 8, 6, 10, 5, 7, 3, 4, 8, 6, 10, 5, 7, 3];
 
 export const REPLY_TYPED =
-  'Likhe hue commands abhi demo mein hain. Awaaz wale commands (mic dabaa kar) chal rahe hain; likhna Din 4 mein judega.';
+  'Likha hua command bhi samjha jata hai.';
 
 /** The user's spoken line: teal bubble, text, mini waveform and duration (design: 14.5/600, radius 20). */
 function UserBubble({ m }: { m: Extract<ChatMessage, { role: 'user' }> }) {
@@ -90,12 +90,13 @@ export default function Chat() {
   const send = () => {
     const t = text.trim();
     if (!t) return;
-    const now = Date.now();
-    addMessages({ id: newId(), at: now, role: 'user', text: t }, { id: newId(), at: now + 1, role: 'assistant', text: REPLY_TYPED });
+    startLive();
+    setHeard(t);
     setText('');
+    router.push('/thinking');
   };
   const mic = () => {
-    setCurrentAction('whatsapp');
+    startLive();
     router.push('/listening');
   };
   const more = () =>

@@ -93,12 +93,13 @@ describe('08 Home', () => {
     expect(mockRouter.push).toHaveBeenCalledTimes(2);
     expect(mockRouter.push).toHaveBeenCalledWith('/listening');
   });
-  it('suggestions pick their demo command', async () => {
+  it('suggestions run their phrase through the real brain', async () => {
     await wrap(<Home />);
     await fireEvent.press(screen.getByTestId('suggest-weather'));
-    const { getCurrentAction } = jest.requireActual('../src/flow/model');
-    expect(getCurrentAction().kind).toBe('weather');
-    expect(mockRouter.push).toHaveBeenCalledWith('/listening');
+    const { getHeard, isLive, DEMO_ACTIONS } = jest.requireActual('../src/flow/model');
+    expect(isLive()).toBe(true);
+    expect(getHeard()).toBe(DEMO_ACTIONS.weather.phrase);
+    expect(mockRouter.push).toHaveBeenCalledWith('/thinking');
   });
   it('header: menu opens Settings, history opens Chat; mode shows in the pill', async () => {
     await wrap(<Home />);
@@ -347,15 +348,17 @@ describe('13 Chat', () => {
     expect(flat(bubbles[0].props.style).backgroundColor).toBe(darkColors.primary);
     expect(flat(bubbles[0].props.style).borderRadius).toBe(20);
   });
-  it('typing swaps mic for send; sending adds the line and an honest reply', async () => {
+  it('typing swaps mic for send; a typed command goes to the real brain', async () => {
     await wrap(<Chat />);
     await screen.findAllByTestId('msg-user');
     expect(screen.getByTestId('btn-mic')).toBeTruthy();
-    await fireEvent.changeText(screen.getByTestId('composer-input'), 'Hello');
+    await fireEvent.changeText(screen.getByTestId('composer-input'), 'Ammi ko call karo');
     expect(screen.queryByTestId('btn-mic')).toBeNull();
     await fireEvent.press(screen.getByTestId('btn-send'));
-    await screen.findByText('Hello');
-    expect(screen.getByText(/Likhe hue commands abhi demo mein hain/)).toBeTruthy();
+    const { getHeard, isLive } = jest.requireActual('../src/flow/model');
+    expect(isLive()).toBe(true);
+    expect(getHeard()).toBe('Ammi ko call karo');
+    expect(mockRouter.push).toHaveBeenCalledWith('/thinking');
     expect(screen.getByTestId('btn-mic')).toBeTruthy();
   });
   it('blank text is not sent', async () => {

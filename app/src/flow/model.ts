@@ -21,6 +21,8 @@ export interface DemoAction {
   /** Needs internet to answer (Gemini / weather). Offline → screen 19. */
   needsInternet: boolean;
   /** Confirm sheet content (null for answers that need no confirmation). */
+  /** Link that really does the action on the phone (opens WhatsApp / dialer / SMS). */
+  openUrl?: string;
   confirm: null | {
     title: string;
     sub: string;
