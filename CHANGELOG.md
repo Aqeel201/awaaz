@@ -2,6 +2,13 @@
 
 All notable changes to Awaaz. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [SemVer](https://semver.org/).
 
+## [0.1.4] - 2026-12-24 (Day 6: MVP test pass, v0.1.0 release)
+### Added
+- `app/test/mvpSmoke.test.ts`: 17 spoken phrases (Roman Urdu + English) from the MVP list go parseIntent → intent type, and device actions are checked to report real success / honest failure (old APK without native module says "naya APK").
+- `e2e/maestro/`: Maestro flows to run on a real phone.
+### Changed
+- Version 0.1.4, versionCode 5 (release build of the MVP, published as GitHub release v0.1.0).
+
 ## [0.1.3] - 2026-12-22 (Day 5: real actions)
 ### Added
 - **Native module `modules/awaaz-actions` (Kotlin):** alarm / timer via the Clock app (`AlarmClock.ACTION_SET_ALARM` / `ACTION_SET_TIMER`, prefilled, `SKIP_UI=false`), launcher app list + launch by package, system screens (camera, settings, Wi-Fi panel, Bluetooth settings, dialer, alarm list), torch (`CameraManager.setTorchMode`), media volume up / down / mute / unmute / max / percent with the system volume bar. Manifest adds only `SET_ALARM` (normal permission) and `<queries>` for launcher apps.
