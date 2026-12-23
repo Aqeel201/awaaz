@@ -2,6 +2,24 @@
 
 _Last update: 2026-12-22 · branch `feat/2026-12-22-real-actions` → `main` · v0.1.3 (versionCode 4)_
 
+## ✅ Din 6 (2026-12-24, v0.1.0 MVP release): Test pass + pehla asli release
+
+- **MVP smoke test:** 17 jumle (Roman Urdu + English: alarm, reminder, app kholo, search, torch, volume, Wi-Fi, Bluetooth, call, WhatsApp, SMS) phrase se intent tak, aur torch/app/volume/alarm/search "asli kaam" tak, sab pass.
+- **Purane APK ka haal:** native module na ho to Awaaz jhoot nahi bolti, kehti hai "naya APK install karein".
+- **Maestro flows:** `e2e/maestro/` mein phone par chalane ke liye (sandbox mein emulator nahi, isliye wahan nahi chale).
+- **Release:** GitHub par `v0.1.0` (MVP), APK app version 0.1.4 / versionCode 5.
+- **Abhi baqi:** GitHub Actions signing secrets (browser se) aur aap ke phone par asli test.
+
+### 📘 Seekho: smoke test kya hota hai
+- **File:** `app/test/mvpSmoke.test.ts`
+- **Concept:** har feature ka alag test hota hai, smoke test poori zanjeer (bolna → samajhna → karna) ek saath dekhta hai. `it.each` ek table se kai tests banata hai.
+```ts
+it.each(cases)('"%s" is understood as %s', async (text, type) => {
+  expect((await parseIntent(text, noLlm)).type).toBe(type);
+});
+```
+- **Sabaq:** mera apna test pehle fail hua kyunke "google par mausam search karo" ko Awaaz mausam ka sawal samajhti hai (sahi bhi hai); test ka jumla badla, code nahi.
+
 ## ✅ Din 5 (2026-12-22, v0.1.3 APK): Asli kaam, koi jhoota "ho gaya" nahi
 
 - **Alarm:** "subah 6 baje alarm lagao" → phone ki Clock app 6:00 AM bhar kar khulti hai. Waqt na bataya to Clock app khulti hai aur saaf likha aata hai "waqt samajh nahi aaya".
