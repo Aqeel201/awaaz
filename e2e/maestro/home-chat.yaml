@@ -1,0 +1,13 @@
+appId: com.aqeel.awaaz
+---
+- launchApp
+- assertVisible: "Awaaz"
+- tapOn: "Chat"
+- tapOn:
+    text: "Likhein.*"
+- inputText: "torch on karo"
+- pressKey: Enter
+- assertVisible: "Torch"
+- back
+- tapOn: "Settings"
+- assertVisible: "Check for updates"
