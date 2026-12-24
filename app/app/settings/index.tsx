@@ -8,6 +8,7 @@ import { TopBar, fonts } from '../../src/components/onboarding';
 import { VOICES, useOnboarding, wakePhrase } from '../../src/onboarding';
 import { THEME_LABEL, initials, nextTheme, useBehaviourPrefs, type BehaviourPrefs } from '../../src/settings/prefs';
 import { useTheme } from '../../src/theme';
+import { ensureNotificationPermission } from '../../src/wake/useWakeWord';
 import { cardShadow } from '../../src/theme/tokens';
 import { ABOUT_TEXT, PHASE_TEXT, RELEASES_URL, checkAndApplyUpdate, getAppInfo, type UpdateState } from '../../src/updates/updates';
 
@@ -22,6 +23,11 @@ export default function Settings() {
   const info = useMemo(getAppInfo, []);
   const voiceName = VOICES.find(v => v.id === ob.voice)?.name ?? 'Zara';
   const busy = update.phase === 'checking' || update.phase === 'downloading' || update.phase === 'ready';
+
+  const onToggleWake = async () => {
+    if (!prefs.wakeWord) await ensureNotificationPermission(); // the "Awaaz sun rahi hai" notification needs it on Android 13+
+    toggle('wakeWord');
+  };
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
   const onCheck = () => {
@@ -57,7 +63,8 @@ export default function Settings() {
 
         <Section title="BEHAVIOUR" />
         <View style={card}>
-          <ToggleRow icon="shield" label="Bhejne se pehle poochein" k="confirmBeforeSend" prefs={prefs} toggle={toggle} />
+          <ToggleRow icon="mic" label={`${wakePhrase(ob.name)} se jagayein`} k="wakeWord" prefs={prefs} toggle={toggle} onPress={onToggleWake} />
+          <ToggleRow icon="shield" divider label="Bhejne se pehle poochein" k="confirmBeforeSend" prefs={prefs} toggle={toggle} />
           <ToggleRow icon="lock" label="Lock screen par chale" k="lockScreen" prefs={prefs} toggle={toggle} divider />
           <ToggleRow icon="bubble" label="Floating bubble" k="floatingBubble" prefs={prefs} toggle={toggle} divider />
         </View>
@@ -129,13 +136,13 @@ function Row({ icon, label, value, onPress, divider, testID }: { icon: IconName;
   );
 }
 
-function ToggleRow({ icon, label, k, prefs, toggle, divider }: { icon: IconName; label: string; k: keyof BehaviourPrefs; prefs: BehaviourPrefs; toggle: (k: keyof BehaviourPrefs) => void; divider?: boolean }) {
+function ToggleRow({ icon, label, k, prefs, toggle, divider, onPress }: { icon: IconName; label: string; k: keyof BehaviourPrefs; prefs: BehaviourPrefs; toggle: (k: keyof BehaviourPrefs) => void; divider?: boolean; onPress?: () => void }) {
   const { colors, isDark } = useTheme();
   const on = prefs[k];
   return (
     <>
       {divider ? <Divider /> : null}
-      <Pressable testID={`toggle-${k}`} accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel={label} onPress={() => toggle(k)} style={{ height: 56, flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 14 }}>
+      <Pressable testID={`toggle-${k}`} accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel={label} onPress={onPress ?? (() => toggle(k))} style={{ height: 56, flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 14 }}>
         <Icon name={icon} size={24} color={colors.text2} />
         <Text style={{ flex: 1, marginLeft: 16, fontSize: 15.5, lineHeight: 20, fontFamily: fonts.BOLD, color: colors.text }}>{label}</Text>
         <View style={{ width: 46, height: 28, borderRadius: 14, padding: 3, backgroundColor: on ? colors.primary : isDark ? colors.surface2 : colors.surface2, borderWidth: on ? 0 : 1, borderColor: colors.border, alignItems: on ? 'flex-end' : 'flex-start' }}>

@@ -8,6 +8,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { OnboardingProvider } from '../src/onboarding';
 import { ThemeProvider, fontAssets, useTheme } from '../src/theme';
+import { WakeHost } from '../src/wake/WakeHost';
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
@@ -46,6 +47,7 @@ export default function RootLayout() {
         <ThemeProvider>
           <OnboardingProvider>
             <ThemedStack />
+            <WakeHost />
           </OnboardingProvider>
         </ThemeProvider>
       </SafeAreaProvider>

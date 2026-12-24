@@ -6,9 +6,11 @@ export interface BehaviourPrefs {
   confirmBeforeSend: boolean;
   lockScreen: boolean;
   floatingBubble: boolean;
+  /** "Hey Awaaz" background listening (Day 7). Off until the user turns it on. */
+  wakeWord: boolean;
 }
 
-export const DEFAULT_PREFS: BehaviourPrefs = { confirmBeforeSend: true, lockScreen: true, floatingBubble: false };
+export const DEFAULT_PREFS: BehaviourPrefs = { confirmBeforeSend: true, lockScreen: true, floatingBubble: false, wakeWord: false };
 export const PREFS_KEY = 'awaaz.settings.behaviour';
 
 export function parsePrefs(raw: string | null | undefined): BehaviourPrefs {
@@ -16,31 +18,46 @@ export function parsePrefs(raw: string | null | undefined): BehaviourPrefs {
   try {
     const v = JSON.parse(raw) as Partial<Record<keyof BehaviourPrefs, unknown>>;
     const pick = (k: keyof BehaviourPrefs) => (typeof v[k] === 'boolean' ? (v[k] as boolean) : DEFAULT_PREFS[k]);
-    return { confirmBeforeSend: pick('confirmBeforeSend'), lockScreen: pick('lockScreen'), floatingBubble: pick('floatingBubble') };
+    return { confirmBeforeSend: pick('confirmBeforeSend'), lockScreen: pick('lockScreen'), floatingBubble: pick('floatingBubble'), wakeWord: pick('wakeWord') };
   } catch {
     return { ...DEFAULT_PREFS };
   }
 }
 
+const listeners = new Set<(p: BehaviourPrefs) => void>();
+let shared: BehaviourPrefs | null = null;
+
+/** Settings and the background listener (WakeHost) share one live copy of the switches. */
 export function useBehaviourPrefs() {
-  const [prefs, setPrefs] = useState<BehaviourPrefs>(DEFAULT_PREFS);
+  const [prefs, setPrefs] = useState<BehaviourPrefs>(shared ?? DEFAULT_PREFS);
   useEffect(() => {
     let alive = true;
+    const sub = (p: BehaviourPrefs) => alive && setPrefs(p);
+    listeners.add(sub);
     AsyncStorage.getItem(PREFS_KEY)
-      .then(raw => alive && setPrefs(parsePrefs(raw)))
+      .then(raw => {
+        if (!alive) return;
+        shared = parsePrefs(raw);
+        setPrefs(shared);
+      })
       .catch(() => undefined);
     return () => {
       alive = false;
+      listeners.delete(sub);
     };
   }, []);
   const toggle = useCallback((k: keyof BehaviourPrefs) => {
-    setPrefs(p => {
-      const next = { ...p, [k]: !p[k] };
-      AsyncStorage.setItem(PREFS_KEY, JSON.stringify(next)).catch(() => undefined);
-      return next;
-    });
+    const next = { ...(shared ?? DEFAULT_PREFS), [k]: !(shared ?? DEFAULT_PREFS)[k] };
+    shared = next;
+    AsyncStorage.setItem(PREFS_KEY, JSON.stringify(next)).catch(() => undefined);
+    listeners.forEach(l => l(next));
   }, []);
   return { prefs, toggle };
+}
+
+/** Tests: forget the shared copy. */
+export function resetPrefsCache() {
+  shared = null;
 }
 
 /** Next theme when the Theme row is tapped: System → Light → Dark → System. */
