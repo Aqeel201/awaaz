@@ -4,7 +4,7 @@
     "slug": "awaaz",
     "owner": "skarduride-team",
     "scheme": "awaaz",
-    "version": "0.1.4",
+    "version": "0.2.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "userInterfaceStyle": "automatic",
@@ -13,7 +13,7 @@
     ],
     "android": {
       "package": "com.aqeel.awaaz",
-      "versionCode": 5,
+      "versionCode": 6,
       "adaptiveIcon": {
         "backgroundColor": "#0E7F71",
         "foregroundImage": "./assets/images/android-icon-foreground.png",

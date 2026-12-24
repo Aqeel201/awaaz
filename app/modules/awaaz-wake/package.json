@@ -1,0 +1,7 @@
+{
+  "name": "awaaz-wake",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Awaaz local Expo module: microphone foreground service that keeps the 'Hey Awaaz' listener alive in the background.",
+  "main": "index.ts"
+}

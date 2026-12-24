@@ -37,6 +37,17 @@ const wrap = (scheme: 'light' | 'dark' = 'light') =>
 
 beforeEach(() => jest.clearAllMocks());
 
+it('has a Hey <name> toggle, off by default, that turns on and persists', async () => {
+  await wrap();
+  const t = screen.getByTestId('toggle-wakeWord');
+  expect(t).toHaveTextContent(/Hey Jugnu se jagayein/);
+  expect(t.props.accessibilityState.checked).toBe(false);
+  await fireEvent.press(t);
+  await waitFor(() => expect(screen.getByTestId('toggle-wakeWord').props.accessibilityState.checked).toBe(true));
+  expect(parsePrefs(JSON.stringify({ wakeWord: true })).wakeWord).toBe(true);
+  expect(DEFAULT_PREFS.wakeWord).toBe(false);
+});
+
 it('shows the design rows with the saved name, voice and wake phrase', async () => {
   await wrap();
   expect(screen.getByText('Settings')).toBeTruthy();
