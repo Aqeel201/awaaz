@@ -2,6 +2,14 @@
 
 All notable changes to Awaaz. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [SemVer](https://semver.org/).
 
+## [0.2.0] - 2026-12-25 (Day 7: "Hey Awaaz" wake word)
+### Added
+- Settings switch "Hey <name> se jagayein" (off by default): background listening with a microphone foreground service (`modules/awaaz-wake`) and a continuous speech-recognition listener matched against the assistant name.
+- `WakeHost` in the root layout opens Listening on a wake; the mic is freed while command screens run.
+- Tests: wake listener, host hook, settings toggle (315 total).
+### Changed
+- Version 0.2.0, versionCode 6 (new native module and permissions, so runtime 0.2.0).
+
 ## [0.1.4] - 2026-12-24 (Day 6: MVP test pass, v0.1.0 release)
 ### Added
 - `app/test/mvpSmoke.test.ts`: 17 spoken phrases (Roman Urdu + English) from the MVP list go parseIntent → intent type, and device actions are checked to report real success / honest failure (old APK without native module says "naya APK").

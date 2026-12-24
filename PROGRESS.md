@@ -2,6 +2,19 @@
 
 _Last update: 2026-12-22 · branch `feat/2026-12-22-real-actions` → `main` · v0.1.3 (versionCode 4)_
 
+## ✅ Din 7 (2026-12-25, v0.2.0 APK): "Hey Awaaz" jagana
+
+- **Settings → Behaviour → "Hey Awaaz se jagayein"** (pehle se off). On karein to Awaaz background mein sunti rehti hai.
+- **Notification "Awaaz sun rahi hai"** nazar aati hai (Android ka qaida), band karna ho to switch off karein.
+- **Wake par:** Listening screen khul jati hai; command ke dauran wake-listener mic chhor deta hai.
+- **Imandari se:** yeh chhota on-device model nahi, phone ki speech recognition se naam pehchanta hai (battery zyada, kuch phones par beep). "Hey Awaaz" ka asli openWakeWord model custom train karna padta hai, abhi nahi.
+- **Tests:** 295 se 315 ✅, typecheck ✅. Naya native module + permissions, isliye naya APK (0.2.0, versionCode 6).
+
+### 📘 Seekho: foreground service
+- **File:** `app/modules/awaaz-wake/`
+- **Concept:** Android background mein mic aur process band kar deta hai, jab tak app ek foreground service (type microphone) na chalaye jis ki notification dikhti ho. Service khud kuch record nahi karti, sirf process zinda rakhti hai; sunne ka kaam JS ka speech listener karta hai.
+- **Sabaq:** pehle `if (!native)` check hai taake purane APK par crash na ho.
+
 ## ✅ Din 6 (2026-12-24, v0.1.0 MVP release): Test pass + pehla asli release
 
 - **MVP smoke test:** 17 jumle (Roman Urdu + English: alarm, reminder, app kholo, search, torch, volume, Wi-Fi, Bluetooth, call, WhatsApp, SMS) phrase se intent tak, aur torch/app/volume/alarm/search "asli kaam" tak, sab pass.
