@@ -42,6 +42,8 @@ export interface AgentDeps {
   loadSettings(): Promise<AgentSettings>;
   parse(text: string): Promise<Intent>;
   run(intent: Intent): Promise<ActionResult>;
+  /** Fills in the contact's real name and number (Day 8); optional. */
+  resolve?(intent: Intent): Promise<Intent>;
   /** Native confirm card / notification; null when this APK has none. */
   confirm(title: string, body: string, yesLabel: string, urls: string[]): ConfirmStatus | null;
   weather(day: 'aaj' | 'kal'): Promise<string>;
@@ -76,9 +78,9 @@ const MESSAGING = new Set(['call', 'sms', 'whatsapp']);
 /** Links the confirm's "Haan" opens, best first. Same as the app's Confirm screen. */
 export function confirmUrls(i: Intent): string[] {
   const msg = i.message ? i.message.charAt(0).toUpperCase() + i.message.slice(1) : undefined;
-  if (i.type === 'call') return [dialUrl()];
-  if (i.type === 'sms') return [smsUrl(msg)];
-  return whatsappUrls(msg);
+  if (i.type === 'call') return [dialUrl(i.number)];
+  if (i.type === 'sms') return [smsUrl(msg, i.number)];
+  return whatsappUrls(msg, i.number);
 }
 
 /** Confirm card text: who, what, and what Haan will do. */
@@ -254,7 +256,7 @@ export class BackgroundAgent {
   async handle(command: string): Promise<void> {
     const at = (this.deps.now ?? Date.now)();
     this.deps.record({ id: id(), at, role: 'user', text: command });
-    const intent = await this.deps.parse(command);
+    let intent = await this.deps.parse(command);
 
     if (intent.type === 'weather') {
       const reply = await this.deps.weather(intent.query === 'kal' ? 'kal' : 'aaj');
@@ -268,6 +270,13 @@ export class BackgroundAgent {
       return;
     }
 
+    if (MESSAGING.has(intent.type) && this.deps.resolve) {
+      try {
+        intent = await this.deps.resolve(intent);
+      } catch {
+        // keep the spoken name; the user picks the contact
+      }
+    }
     const action = intentToAction(intent, command);
     const card = action.chat;
 

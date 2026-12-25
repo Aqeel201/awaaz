@@ -59,6 +59,7 @@ export default function Settings() {
           <Row icon="sparkle" label="Naam" value={ob.name} onPress={() => router.push('/name-voice')} testID="row-name" />
           <Row icon="volume" label="Awaaz (voice)" value={voiceName} onPress={() => router.push('/name-voice')} testID="row-voice" divider />
           <Row icon="mic" label="Wake phrase" value={wakePhrase(ob.name)} onPress={() => router.push('/wake-training')} testID="row-wake" divider />
+          <Row icon="contacts" label="Contacts aur nicknames" onPress={() => router.push('/settings/contacts')} testID="row-contacts" divider />
           <Row icon="globe" label="Zubaan" value="Roman Urdu" testID="row-language" divider />
         </View>
 

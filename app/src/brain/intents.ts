@@ -24,6 +24,8 @@ export interface Intent {
   type: IntentType;
   /** Contact name as spoken ("Ammi", "Ali"). */
   contact?: string;
+  /** Phone number, filled in by the contact lookup (Day 8). Never taken from the AI answer. */
+  number?: string;
   /** Message body for sms / whatsapp, or reminder text. */
   message?: string;
   /** Alarm / reminder time, 24h "HH:MM". */

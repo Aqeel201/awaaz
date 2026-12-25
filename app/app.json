@@ -4,7 +4,7 @@
     "slug": "awaaz",
     "owner": "skarduride-team",
     "scheme": "awaaz",
-    "version": "0.2.1",
+    "version": "0.3.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "userInterfaceStyle": "automatic",
@@ -13,7 +13,7 @@
     ],
     "android": {
       "package": "com.aqeel.awaaz",
-      "versionCode": 7,
+      "versionCode": 8,
       "adaptiveIcon": {
         "backgroundColor": "#0E7F71",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -60,7 +60,13 @@
           ]
         }
       ],
-      "./plugins/withAwaazAccessibility"
+      "./plugins/withAwaazAccessibility",
+      [
+        "expo-contacts",
+        {
+          "contactsPermission": "Awaaz aap ke contacts se naam aur number dhoondti hai (jaise Ammi ko call)."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": false

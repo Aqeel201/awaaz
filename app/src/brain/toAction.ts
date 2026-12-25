@@ -76,7 +76,7 @@ export function intentToAction(i: Intent, phrase: string): DemoAction {
         sub: wa ? 'WhatsApp khulega, message likha hoga' : call ? 'Dialer khulega' : 'SMS app khulegi, message likha hoga',
         tileIcon: icon,
         tile,
-        recipient: { name, initial: name.charAt(0).toUpperCase(), color: colorFor(name), number: call ? 'Number aap dialer mein chunenge' : wa ? 'Chat aap WhatsApp mein chunenge' : 'Number aap SMS app mein chunenge' },
+        recipient: { name, initial: name.charAt(0).toUpperCase(), color: colorFor(name), number: i.number ? i.number : call ? 'Number aap dialer mein chunenge' : wa ? 'Chat aap WhatsApp mein chunenge' : 'Number aap SMS app mein chunenge' },
         message: call ? undefined : msg ?? 'Message batana hoga',
         question: call ? 'Call laga doon?' : 'Bhej doon?',
         sendLabel: call ? 'Haan, call karo' : 'Haan, bhej do',
