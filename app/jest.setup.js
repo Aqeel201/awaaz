@@ -71,3 +71,14 @@ jest.mock('expo-speech', () => ({
   getAvailableVoicesAsync: jest.fn(async () => []),
   isSpeakingAsync: jest.fn(async () => false),
 }));
+
+// expo-contacts: a fake phone book tests can set with global.__contacts = { granted, data }.
+jest.mock('expo-contacts', () => {
+  const state = (global.__contacts = { granted: true, data: [] });
+  return {
+    Fields: { PhoneNumbers: 'phoneNumbers', Name: 'name' },
+    getPermissionsAsync: jest.fn(async () => ({ granted: state.granted })),
+    requestPermissionsAsync: jest.fn(async () => ({ granted: state.granted })),
+    getContactsAsync: jest.fn(async () => ({ data: state.data })),
+  };
+});
