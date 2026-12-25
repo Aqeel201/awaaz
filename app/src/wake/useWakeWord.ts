@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { PermissionsAndroid, Platform } from 'react-native';
+import { AppState, PermissionsAndroid, Platform } from 'react-native';
 
 import { AwaazWake, type AwaazWakeApi } from '../../modules/awaaz-wake';
+import { stopBackgroundAgent } from '../background/agent';
 import { WakeListener, type WakeState } from './WakeListener';
 import type { SttEngine } from '../voice/stt';
 
@@ -38,9 +39,25 @@ export interface WakeHostOptions {
   native?: AwaazWakeApi | null;
 }
 
+/** AppState → "an Awaaz screen is in front". Unknown counts as front (the app is mounting). */
+export const isForegroundState = (s: string | null | undefined) => s !== 'background' && s !== 'inactive';
+
+/** True while an Awaaz screen is in front. */
+export function useAppForeground(): boolean {
+  const [fg, setFg] = useState(() => isForegroundState(AppState.currentState));
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', s => setFg(isForegroundState(s)));
+    return () => sub.remove();
+  }, []);
+  return fg;
+}
+
 /**
- * Runs the "Hey <name>" listener while enabled and active. The microphone foreground service (native)
- * is up whenever it is enabled, so listening survives the app going to the background.
+ * Runs the app's "Hey <name>" listener while enabled, active and on screen. The microphone foreground
+ * service (native) is up whenever the switch is on; since v0.2.1 it also runs the background agent
+ * (src/background/agent.ts), which takes over "Hey Awaaz" while the app is in the background or
+ * swiped away. The service is stopped only when the switch is turned off, never when the screen
+ * goes away (swipe from recents unmounts this hook, and listening must go on).
  */
 export function useWakeWord({ enabled, active, name, onWake, engine, native = AwaazWake }: WakeHostOptions): { state: WakeState; reason?: string } {
   const [status, setStatus] = useState<{ state: WakeState; reason?: string }>({ state: 'idle' });
@@ -49,18 +66,24 @@ export function useWakeWord({ enabled, active, name, onWake, engine, native = Aw
   const nameRef = useRef(name);
   nameRef.current = name;
 
-  // Foreground service follows the switch.
+  const foreground = useAppForeground();
+  const wasEnabled = useRef(false);
+
+  // Foreground service follows the switch: started when on; stopped only on an on → off change.
   useEffect(() => {
-    if (!enabled || !native) return;
-    native.startListening();
-    return () => {
-      native.stopListening();
-    };
+    if (enabled) {
+      wasEnabled.current = true;
+      native?.startListening();
+    } else if (wasEnabled.current) {
+      wasEnabled.current = false;
+      stopBackgroundAgent();
+      native?.stopListening();
+    }
   }, [enabled, native]);
 
-  // Listener follows switch + "mic is free".
+  // Listener follows switch + "mic is free" + app on screen (in the background the agent listens).
   useEffect(() => {
-    if (!enabled || !active) {
+    if (!enabled || !active || !foreground) {
       setStatus(s => (s.state === 'blocked' ? s : { state: 'idle' }));
       return;
     }
@@ -72,7 +95,7 @@ export function useWakeWord({ enabled, active, name, onWake, engine, native = Aw
     });
     listener.start();
     return () => listener.stop();
-  }, [enabled, active, name, engine]);
+  }, [enabled, active, foreground, name, engine]);
 
   return status;
 }

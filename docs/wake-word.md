@@ -9,5 +9,5 @@ Settings → Behaviour → **Hey <name> se jagayein** (off by default).
 
 ## Honest limits
 - Not a tiny on-device model: openWakeWord has no "Hey Awaaz" model and needs custom training. This uses speech recognition (more battery; some phones beep on restart; needs the Google speech service).
-- Android 10+ may refuse to open the app from the background; the notification opens it in that case.
+- Since v0.2.1 the app no longer needs to be opened: see [background-commands.md](background-commands.md).
 - Not yet tested on the user's phone.

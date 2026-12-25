@@ -355,3 +355,24 @@ export const stopSpeaking = () => {
 export async function openTtsSettings(): Promise<void> {
   await Linking.sendIntent('com.android.settings.TTS_SETTINGS').catch(() => Linking.openSettings());
 }
+
+/** Reply languages for Roman Urdu text, best first: Hindi and English voices read Latin letters well. */
+export const REPLY_LANGS = ['hi', 'en', 'ur'] as const;
+
+/** Attempts for speaking a Roman Urdu reply (background commands, v0.2.1). */
+export function replyAttempts(text: string, installed: TtsVoice[]): SpeakAttempt[] {
+  const bases = new Set(installed.map(v => base(v.language)));
+  const langs = REPLY_LANGS.filter(l => !installed.length || bases.has(l));
+  const attempts: SpeakAttempt[] = langs.map(l => ({ kind: 'language', language: l, text, script: 'roman' }));
+  attempts.push({ kind: 'default', text, script: 'roman' });
+  return attempts;
+}
+
+/** Speak one of Awaaz's answers in the user's chosen voice (pitch / rate), with the fallback chain. */
+export async function speakReply(text: string, id: VoiceId = 'zara'): Promise<SampleOutcome> {
+  if (!text.trim()) return 'done';
+  const voices = await installedVoices(300, 2);
+  const plan = planVoice(id, voices);
+  const r = await speakWithFallback(replyAttempts(text, voices), plan.pitch, plan.rate);
+  return r.outcome;
+}

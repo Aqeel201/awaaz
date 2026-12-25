@@ -1,6 +1,23 @@
 # Awaaz — Progress (live)
 
-_Last update: 2026-12-22 · branch `feat/2026-12-22-real-actions` → `main` · v0.1.3 (versionCode 4)_
+_Last update: 2026-12-25 · branch `feat/2026-12-25-background-commands` → `main` · v0.2.1 (versionCode 7)_
+
+## ✅ 0.2.1 (2026-12-25): app band ho tab bhi "Hey Awaaz" kaam kare
+
+- **Ab app kholni nahi padti:** app background mein ho ya recents se hata di ho, "Hey Awaaz torch on karo" kahein: Awaaz kaam kar ke bol kar jawab deti hai. Sirf "Hey Awaaz" kahein to "Ji?" bolti hai, phir kaam sunti hai.
+- **Kaise:** mic wali foreground service ke andar ek headless JS task (`AwaazAgent`) chalta hai jo app wala hi parser, actions aur TTS use karta hai. App screen par ho to purana tareeqa (Listening screen).
+- **Call / SMS / WhatsApp:** kabhi bina poochhe nahi. Notification mein "Nahi / Haan", aur "Display over other apps" on ho to screen par card. Haan sirf dialer / SMS / WhatsApp kholta hai, bhejte aap khud hain.
+- **Apps kholna background se:** Android rokta hai. Accessibility mein Awaaz on ho ya "Display over other apps" on ho to seedha khulti hain, warna notification aati hai "tap karein" (jhoota "ho gaya" nahi).
+- **Zinda rehna:** recents se hatane par service chalti rehti hai (stopWithTask=false, START_STICKY, restart alarm), phone restart / update ke baad khud shuru (switch on ho to).
+- **Settings → "APP BAND HO TAB":** Display over other apps, battery optimization, Autostart (Xiaomi/Oppo/Vivo/Infinix...), aur Force stop ki sachi baat.
+- **Tests:** 315 se 357 ✅, typecheck ✅. Native badla, is liye naya APK (0.2.1, versionCode 7).
+
+### 📘 Seekho: Headless JS task
+- **File:** `app/src/background/agent.ts`, `app/modules/awaaz-wake/.../AwaazWakeService.kt`
+- **Concept:** React Native screen ke baghair bhi JS chala sakta hai: `AppRegistry.registerHeadlessTask('AwaazAgent', ...)` aur native `HeadlessJsTaskService.startTask(...)`. Task chalta rahe to JS timers bhi background mein chalte hain.
+```ts
+AppRegistry.registerHeadlessTask('AwaazAgent', () => agentTask);
+```
 
 ## ✅ Din 7 (2026-12-25, v0.2.0 APK): "Hey Awaaz" jagana
 

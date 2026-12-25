@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, Text, type IconName } from '../../src/components';
 import { TopBar, fonts } from '../../src/components/onboarding';
 import { VOICES, useOnboarding, wakePhrase } from '../../src/onboarding';
+import { BackgroundCard } from '../../src/settings/BackgroundCard';
 import { THEME_LABEL, initials, nextTheme, useBehaviourPrefs, type BehaviourPrefs } from '../../src/settings/prefs';
 import { useTheme } from '../../src/theme';
 import { ensureNotificationPermission } from '../../src/wake/useWakeWord';
@@ -68,6 +69,9 @@ export default function Settings() {
           <ToggleRow icon="lock" label="Lock screen par chale" k="lockScreen" prefs={prefs} toggle={toggle} divider />
           <ToggleRow icon="bubble" label="Floating bubble" k="floatingBubble" prefs={prefs} toggle={toggle} divider />
         </View>
+
+        <Section title="APP BAND HO TAB" />
+        <BackgroundCard card={card} />
 
         <Section title="PRIVACY" />
         <View style={card}>

@@ -34,6 +34,20 @@ export interface ActionDeps {
 
 export const defaultDeps = (): ActionDeps => ({ native: AwaazActions, openURL: url => Linking.openURL(url) });
 
+/**
+ * v0.2.1: deps for the background agent (app closed). Links go through the native launcher, which
+ * knows what Android allows from the background; resolves "ok" / "notified", rejects otherwise.
+ */
+export const backgroundDeps = (native: AwaazActionsApi | null = AwaazActions): ActionDeps => ({
+  native,
+  openURL: async url => {
+    if (!native?.openUrl) throw new Error('old_apk');
+    const s = native.openUrl(url);
+    if (s === 'ok' || s === 'notified') return s;
+    throw new Error(String(s));
+  },
+});
+
 /** "18:30" → "6:30 PM". */
 export const hhmm12 = (t: string) => {
   const [h, m] = t.split(':').map(Number);
@@ -55,12 +69,19 @@ export function fmtDuration(s: number): string {
 const fail = (title: string, sub: string, line: string, status = 'Nahi hua'): ActionResult => ({ ok: false, title, sub, line, status });
 const OLD_BUILD = (line: string) => fail('Is APK mein ye nahi', 'Naya Awaaz APK (0.1.3) install karein', line, 'Purana APK');
 
-/** Opens the first link that works. */
-async function openFirst(deps: ActionDeps, urls: string[]): Promise<boolean> {
+/**
+ * v0.2.1: with the app closed, Android may not let Awaaz open a screen itself; then the native side
+ * posts a tap-to-open notification and answers "notified". Said honestly, never as "done".
+ */
+export const NOTIFIED_SUB = 'App band thi, is liye Android ne khud kholne nahi diya. Notification par tap karein (ya Settings mein "Display over other apps" on karein).';
+const notified = (label: string, line: string): ActionResult => ({ ok: false, title: `${label}: notification par tap karein`, sub: NOTIFIED_SUB, line, status: 'Notification bheji' });
+
+/** Opens the first link that works. "notified" = a tap-to-open notification is waiting. */
+async function openFirst(deps: ActionDeps, urls: string[]): Promise<'ok' | 'notified' | false> {
   for (const u of urls) {
     try {
-      await deps.openURL(u);
-      return true;
+      const r = await deps.openURL(u);
+      return r === 'notified' ? 'notified' : 'ok';
     } catch {
       /* next */
     }
@@ -69,7 +90,7 @@ async function openFirst(deps: ActionDeps, urls: string[]): Promise<boolean> {
 }
 
 const why = (s: NativeStatus, noApp: string): string =>
-  s === 'no_app' || s === 'not_installed' ? noApp : s === 'denied' ? 'Phone ne ijazat nahi di' : s === 'busy' ? 'Camera abhi kisi aur app mein chal raha hai' : 'Phone ne mana kar diya, dobara koshish karein';
+  s === 'no_app' || s === 'not_installed' ? noApp : s === 'no_notify' ? 'App band thi aur notifications off hain, is liye nahi khul saka. Awaaz kholein' : s === 'denied' ? 'Phone ne ijazat nahi di' : s === 'busy' ? 'Camera abhi kisi aur app mein chal raha hai' : 'Phone ne mana kar diya, dobara koshish karein';
 
 async function alarmOrReminder(i: Intent, deps: ActionDeps): Promise<ActionResult> {
   const reminder = i.type === 'reminder';
@@ -81,6 +102,7 @@ async function alarmOrReminder(i: Intent, deps: ActionDeps): Promise<ActionResul
     const line = `${reminder ? 'Reminder' : 'Timer'} · ${dur}${what ? ` · ${what}` : ''}`;
     if (!n) return OLD_BUILD(line);
     const s = n.setTimer(i.seconds, label, false);
+    if (s === 'notified') return notified('Timer', line);
     if (s !== 'ok') return fail('Timer nahi laga', why(s, 'Phone par Clock app nahi mili'), line);
     return { ok: true, title: 'Timer lag gaya', sub: `${dur} baad Clock app bajegi${what ? `: ${what}` : ''}`, line, status: 'Clock app mein laga' };
   }
@@ -90,12 +112,14 @@ async function alarmOrReminder(i: Intent, deps: ActionDeps): Promise<ActionResul
     const line = `${reminder ? 'Reminder' : 'Alarm'} · ${t12}${what ? ` · ${what}` : ''}`;
     if (!n) return OLD_BUILD(line);
     const s = n.setAlarm(h, m, label, false);
+    if (s === 'notified') return notified('Alarm', line);
     if (s !== 'ok') return fail('Alarm nahi laga', why(s, 'Phone par Clock app nahi mili'), line);
     return { ok: true, title: reminder ? 'Reminder alarm tayyar' : 'Alarm tayyar', sub: `Clock app mein ${t12} bhar diya. Save maange to dabayein`, line, status: 'Clock app khuli' };
   }
   if (reminder) return fail('Kab yaad dilaun?', 'Waqt bhi boliye, jaise “10 minute baad” ya “5 baje”', `Reminder${what ? ` · ${what}` : ''}`, 'Waqt nahi mila');
   if (!n) return OLD_BUILD('Alarm');
   const s = n.openSystem('alarms');
+  if (s === 'notified') return notified('Clock', 'Alarm');
   if (s !== 'ok') return fail('Alarm nahi laga', why(s, 'Phone par Clock app nahi mili'), 'Alarm');
   return { ok: true, title: 'Clock app khul gayi', sub: 'Waqt samajh nahi aaya, yahan khud alarm lagayein', line: 'Alarm · waqt nahi bataya', status: 'Clock app khuli' };
 }
@@ -115,11 +139,21 @@ async function openApp(i: Intent, deps: ActionDeps): Promise<ActionResult> {
 
   if (target.kind === 'system' || target.kind === 'package') {
     if (!n) return OLD_BUILD(`App · ${target.label}`);
-    if (target.kind === 'system' && n.openSystem(target.screen) === 'ok') return opened(target.label);
-    for (const pkg of target.packages) if (n.launchApp(pkg) === 'ok') return opened(target.label);
+    if (target.kind === 'system') {
+      const s = n.openSystem(target.screen);
+      if (s === 'ok') return opened(target.label);
+      if (s === 'notified') return notified(target.label, `App · ${target.label}`);
+    }
+    for (const pkg of target.packages) {
+      const s = n.launchApp(pkg);
+      if (s === 'ok') return opened(target.label);
+      if (s === 'notified') return notified(target.label, `App · ${target.label}`);
+    }
   }
   const query = target.kind === 'store' ? target.query : target.label;
-  if (await openFirst(deps, playStoreUrls(query))) {
+  const store = await openFirst(deps, playStoreUrls(query));
+  if (store === 'notified') return { ...notified('Play Store', `App · ${target.label}`), title: `${target.label} phone par nahi mili`, sub: `Play Store mein dhoondne ke liye notification par tap karein` };
+  if (store) {
     return { ok: false, title: `${target.label} nahi mili`, sub: 'Phone par nahi hai, Play Store mein dhoond di', line: `App · ${target.label}`, status: 'Play Store khula' };
   }
   return fail(`${target.label} nahi mili`, 'Ye app phone par nahi hai', `App · ${target.label}`);
@@ -131,6 +165,7 @@ async function search(i: Intent, deps: ActionDeps): Promise<ActionResult> {
   const q = i.query?.trim();
   const line = `${name} · ${q ?? 'search'}`;
   const ok = await openFirst(deps, [yt ? youtubeSearchUrl(q) : googleSearchUrl(q)]);
+  if (ok === 'notified') return notified(name, line);
   if (!ok) return fail(`${name} nahi khula`, yt ? 'YouTube ya browser nahi mila' : 'Browser nahi mila', line);
   return q
     ? { ok: true, title: `${name} par dhoond diya`, sub: `“${q}” ke nateeje khul gaye`, line, status: 'Search khula' }
@@ -179,6 +214,7 @@ function radioSettings(i: Intent, deps: ActionDeps): ActionResult {
   const n = deps.native;
   if (!n) return OLD_BUILD(line);
   const s = n.openSystem(wifi ? 'wifi' : 'bluetooth');
+  if (s === 'notified') return notified(`${name} settings`, line);
   if (s !== 'ok') return fail(`${name} settings nahi khuli`, why(s, 'Settings nahi mili'), line);
   return { ok: true, title: `${name} settings khul gayi`, sub: `Android apps ko ${name} khud ${on ? 'on' : 'band'} nahi karne deta. Yahan se ${on ? 'on' : 'band'} karein`, line, status: 'Settings khuli' };
 }
@@ -188,12 +224,14 @@ async function message(i: Intent, deps: ActionDeps): Promise<ActionResult> {
   const text = i.message ? i.message.charAt(0).toUpperCase() + i.message.slice(1) : undefined;
   if (i.type === 'call') {
     const ok = await openFirst(deps, [dialUrl()]);
+    if (ok === 'notified') return notified('Dialer', `Call · ${name}`);
     if (!ok) return fail('Dialer nahi khula', 'Phone app nahi mili', `Call · ${name}`);
     return { ok: true, title: 'Dialer khul gaya', sub: `${name} ka number chun kar Call dabayein`, line: `Call · ${name}`, status: 'Dialer khula' };
   }
   const wa = i.type === 'whatsapp';
   const line = text ? `“${text}”` : `${wa ? 'WhatsApp' : 'SMS'} · ${name}`;
   const ok = await openFirst(deps, wa ? whatsappUrls(text) : [smsUrl(text)]);
+  if (ok === 'notified') return notified(wa ? 'WhatsApp' : 'SMS', line);
   if (!ok) return fail(wa ? 'WhatsApp nahi khula' : 'SMS app nahi khuli', wa ? 'WhatsApp phone par nahi mili' : 'Messages app nahi mili', line);
   return { ok: true, title: wa ? 'WhatsApp khul gaya' : 'SMS app khul gayi', sub: `${name} ${wa ? 'ki chat' : ''} chunein, phir Send dabayein`.replace(/\s+/g, ' '), line, status: text ? 'Message likh diya, aap bhejein' : 'Khul gaya' };
 }

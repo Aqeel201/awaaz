@@ -1,6 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <!-- Normal (install-time) permission: lets Awaaz hand an alarm / timer to the Clock app. -->
   <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+  <!-- v0.2.1: optional "Display over other apps" (the user turns it on in Settings). Lets Awaaz show the
+       call/message confirm card over other apps and open screens while the app is closed. -->
+  <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
   <!-- Android 11+ package visibility: which launcher apps exist ("YouTube kholo") and
        whether a Clock / browser / WhatsApp is there to take the intent. -->
@@ -37,4 +40,11 @@
     <package android:name="com.whatsapp" />
     <package android:name="com.whatsapp.w4b" />
   </queries>
+
+  <application>
+    <!-- "Nahi" on the background call/message confirm notification. -->
+    <receiver
+      android:name="expo.modules.awaazactions.ConfirmReceiver"
+      android:exported="false" />
+  </application>
 </manifest>

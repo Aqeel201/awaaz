@@ -125,3 +125,38 @@ function wordScore(heard: string, target: string): number {
   else if (st.length === 1 && sh === st && spell >= 0.4) skel = 0.8;
   return Math.max(spell, skel);
 }
+
+/**
+ * "Hey Awaaz torch on karo" → "torch on karo": the words after the wake phrase, in the script the
+ * recogniser used (the command parser understands Urdu / Hindi script too). '' when the name is not
+ * there or nothing follows it. When the name appears twice ("Hey Awaaz awaaz barhao"), the first
+ * one is the wake phrase.
+ */
+export function commandAfterWake(transcript: string, name: string): string {
+  const words = transcript.trim().split(/\s+/).filter(Boolean);
+  const latin = words.map(w => toLatin(w).replace(/ /g, ''));
+  const target = toLatin(name).split(' ').filter(Boolean);
+  if (!words.length || !target.length) return '';
+  const joined = target.join('');
+  let best = 0;
+  let end = -1;
+  for (let i = 0; i < words.length; i++) {
+    for (const len of new Set([target.length, 1, 2])) {
+      if (i + len > words.length) continue;
+      if (len > 1 && HEY.has(latin[i]) && !HEY.has(target[0])) continue;
+      const win = latin.slice(i, i + len).join('');
+      if (!win) continue;
+      const s = wordScore(win, joined);
+      if (s > best) {
+        best = s;
+        end = i + len;
+      }
+    }
+  }
+  if (best < MATCH_THRESHOLD || end < 0) return '';
+  return words
+    .slice(end)
+    .join(' ')
+    .replace(/^[\s,.!?،۔-]+/, '')
+    .trim();
+}
