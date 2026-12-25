@@ -88,7 +88,7 @@ class AwaazWakeModule : Module() {
     // the foreground, so poking it is allowed).
     OnActivityEntersBackground {
       val ctx = context ?: return@OnActivityEntersBackground
-      if (WakePrefs.isEnabled(ctx) && AwaazWakeService.running) AwaazWakeService.start(ctx, AwaazWakeService.ACTION_ENSURE)
+      if (WakePrefs.isEnabled(ctx) && AwaazWakeService.running) AwaazWakeService.start(ctx, AwaazWakeService.ACTION_ENSURE, foreground = false)
     }
   }
 

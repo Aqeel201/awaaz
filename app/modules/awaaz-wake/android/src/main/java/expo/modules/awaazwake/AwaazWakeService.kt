@@ -42,6 +42,13 @@ class AwaazWakeService : HeadlessJsTaskService() {
       running = false
       return START_NOT_STICKY
     }
+    val wasRunning = running
+    // App just went to the background: the service is already in the foreground, only make sure
+    // the JS agent runs (no second startForeground from the background).
+    if (intent?.action == ACTION_ENSURE && wasRunning) {
+      startAgent()
+      return START_STICKY
+    }
     try {
       val notification = buildNotification()
       if (Build.VERSION.SDK_INT >= 30) {
@@ -51,13 +58,16 @@ class AwaazWakeService : HeadlessJsTaskService() {
       }
       running = true
     } catch (e: Exception) {
-      // Android 14+ refuses a microphone service started from the background (e.g. after a reboot
-      // on Android 15, or a restart while the app is closed). Tell the user honestly; one tap opens
-      // Awaaz, which starts it again.
-      running = false
-      showResumeNotification(this)
-      stopSelf()
-      return START_NOT_STICKY
+      if (!wasRunning) {
+        // Android 14+ refuses a microphone service started from the background (e.g. after a
+        // reboot on Android 15, or a restart while the app is closed). Tell the user honestly; one
+        // tap opens Awaaz, which starts it again.
+        running = false
+        showResumeNotification(this)
+        stopSelf()
+        return START_NOT_STICKY
+      }
+      // Already running in the foreground: keep going.
     }
     startAgent()
     return START_STICKY
@@ -133,12 +143,15 @@ class AwaazWakeService : HeadlessJsTaskService() {
       return PendingIntent.getActivity(ctx, 0, launch, flags)
     }
 
-    /** Start (or poke) the service. Returns "ok", "denied" or "error". */
-    fun start(ctx: Context, action: String? = null): String {
+    /**
+     * Start (or poke) the service. Returns "ok", "denied" or "error". `foreground = false` is for
+     * poking an already running foreground service (allowed: the app counts as foreground then).
+     */
+    fun start(ctx: Context, action: String? = null, foreground: Boolean = true): String {
       return try {
         val intent = Intent(ctx, AwaazWakeService::class.java)
         if (action != null) intent.action = action
-        if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(intent) else ctx.startService(intent)
+        if (foreground && Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(intent) else ctx.startService(intent)
         "ok"
       } catch (e: SecurityException) {
         "denied"
