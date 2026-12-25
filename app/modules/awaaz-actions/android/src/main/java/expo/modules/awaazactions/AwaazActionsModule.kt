@@ -31,8 +31,22 @@ class AwaazActionsModule : Module() {
   private val context: Context?
     get() = appContext.reactContext
 
-  private fun start(intent: Intent): String {
+  /**
+   * Opens a screen. While an Awaaz screen is visible this is a normal start. While the app is in
+   * the background (v0.2.1 "Hey Awaaz" with the app closed) it goes through BackgroundLauncher,
+   * which opens it when Android allows that, or posts a tap-to-open notification ("notified").
+   */
+  private fun start(intent: Intent, label: String = "Awaaz"): String {
     val ctx = context ?: return "no_context"
+    if (!BackgroundLauncher.appVisible(ctx)) {
+      return try {
+        BackgroundLauncher.launch(ctx, intent, label)
+      } catch (e: SecurityException) {
+        "denied"
+      } catch (e: Exception) {
+        "error"
+      }
+    }
     val activity = appContext.currentActivity
     return try {
       if (activity != null) {
@@ -51,6 +65,12 @@ class AwaazActionsModule : Module() {
     }
   }
 
+  private fun openUrl(url: String): String {
+    val ctx = context ?: return "no_context"
+    val intent = BackgroundLauncher.intentForUrl(ctx, url) ?: return "no_app"
+    return start(intent, "Link")
+  }
+
   private fun setAlarm(hour: Int, minute: Int, message: String, skipUi: Boolean): String {
     if (hour !in 0..23 || minute !in 0..59) return "bad_time"
     val intent = Intent(AlarmClock.ACTION_SET_ALARM)
@@ -58,7 +78,7 @@ class AwaazActionsModule : Module() {
     intent.putExtra(AlarmClock.EXTRA_MINUTES, minute)
     if (message.isNotEmpty()) intent.putExtra(AlarmClock.EXTRA_MESSAGE, message)
     intent.putExtra(AlarmClock.EXTRA_SKIP_UI, skipUi)
-    return start(intent)
+    return start(intent, "Alarm")
   }
 
   private fun setTimer(seconds: Int, message: String, skipUi: Boolean): String {
@@ -67,7 +87,7 @@ class AwaazActionsModule : Module() {
     intent.putExtra(AlarmClock.EXTRA_LENGTH, seconds)
     if (message.isNotEmpty()) intent.putExtra(AlarmClock.EXTRA_MESSAGE, message)
     intent.putExtra(AlarmClock.EXTRA_SKIP_UI, skipUi)
-    return start(intent)
+    return start(intent, "Timer")
   }
 
   private fun listApps(): List<Map<String, String>> {
@@ -97,23 +117,28 @@ class AwaazActionsModule : Module() {
   private fun launchApp(pkg: String): String {
     val ctx = context ?: return "no_context"
     val intent = ctx.packageManager.getLaunchIntentForPackage(pkg) ?: return "not_installed"
-    return start(intent)
+    val label = try {
+      ctx.packageManager.getApplicationLabel(ctx.packageManager.getApplicationInfo(pkg, 0)).toString()
+    } catch (e: Exception) {
+      "App"
+    }
+    return start(intent, label)
   }
 
   private fun openSystem(kind: String): String {
     return when (kind) {
-      "camera" -> start(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA))
-      "settings" -> start(Intent(Settings.ACTION_SETTINGS))
+      "camera" -> start(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA), "Camera")
+      "settings" -> start(Intent(Settings.ACTION_SETTINGS), "Settings")
       "wifi" -> {
-        val panel = if (Build.VERSION.SDK_INT >= 29) start(Intent(Settings.Panel.ACTION_WIFI)) else "no_app"
-        if (panel == "ok") "ok" else start(Intent(Settings.ACTION_WIFI_SETTINGS))
+        val panel = if (Build.VERSION.SDK_INT >= 29) start(Intent(Settings.Panel.ACTION_WIFI), "Wi-Fi") else "no_app"
+        if (panel == "ok" || panel == "notified") panel else start(Intent(Settings.ACTION_WIFI_SETTINGS), "Wi-Fi")
       }
       "bluetooth" -> {
-        val screen = start(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
-        if (screen == "ok") "ok" else start(Intent(Settings.ACTION_SETTINGS))
+        val screen = start(Intent(Settings.ACTION_BLUETOOTH_SETTINGS), "Bluetooth")
+        if (screen == "ok" || screen == "notified") screen else start(Intent(Settings.ACTION_SETTINGS), "Settings")
       }
-      "dialer" -> start(Intent(Intent.ACTION_DIAL))
-      "alarms" -> start(Intent(AlarmClock.ACTION_SHOW_ALARMS))
+      "dialer" -> start(Intent(Intent.ACTION_DIAL), "Dialer")
+      "alarms" -> start(Intent(AlarmClock.ACTION_SHOW_ALARMS), "Clock")
       else -> "unknown_kind"
     }
   }
@@ -239,6 +264,30 @@ class AwaazActionsModule : Module() {
     }
     Function("setVolumePercent") { percent: Int ->
       setVolumePercent(percent)
+    }
+    // v0.2.1: background commands.
+    Function("openUrl") { url: String ->
+      openUrl(url)
+    }
+    Function("showConfirm") { title: String, body: String, yesLabel: String, urls: List<String> ->
+      val ctx = context ?: return@Function "no_context"
+      BackgroundLauncher.showConfirm(ctx, title, body, yesLabel, urls)
+    }
+    Function("backgroundAccess") { ->
+      val ctx = context
+      if (ctx == null) {
+        mapOf("accessibility" to false, "overlay" to false, "visible" to false)
+      } else {
+        mapOf(
+          "accessibility" to BackgroundLauncher.accessibilityOn(ctx),
+          "overlay" to BackgroundLauncher.canOverlay(ctx),
+          "visible" to BackgroundLauncher.appVisible(ctx)
+        )
+      }
+    }
+    Function("openOverlaySettings") { ->
+      val ctx = context ?: return@Function "no_context"
+      BackgroundLauncher.openOverlaySettings(ctx)
     }
   }
 }

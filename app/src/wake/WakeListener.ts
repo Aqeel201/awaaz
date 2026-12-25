@@ -27,7 +27,16 @@ export interface WakeOptions {
   onWake: (transcript: string) => void;
   onState?: (state: WakeState, reason?: string) => void;
   engine?: SttEngine;
+  /**
+   * v0.2.1 (background agent): after the wake phrase is heard in a partial result, keep listening
+   * until the sentence settles (final result, or this long without new words) so a command said in
+   * the same breath ("Hey Awaaz torch on karo") comes along. 0 = wake at once (the app's behaviour).
+   */
+  settleMs?: number;
 }
+
+/** With settleMs, the longest wait for the sentence to finish after the wake phrase. */
+export const MAX_SETTLE_MS = 4000;
 
 export function isWake(transcript: string, name: string): boolean {
   const m = matchWakePhrase(transcript, name);
@@ -42,6 +51,9 @@ export class WakeListener {
   private langIdx = 0;
   private errors = 0;
   private fired = false;
+  private pending: string | null = null;
+  private settleTimer?: ReturnType<typeof setTimeout>;
+  private maxTimer?: ReturnType<typeof setTimeout>;
 
   constructor(private opts: WakeOptions) {
     this.engine = opts.engine ?? defaultEngine;
@@ -66,13 +78,25 @@ export class WakeListener {
     this.subs.push(
       this.engine.addListener('result', e => {
         if (!this.running || this.fired) return;
+        if (this.pending !== null) {
+          const top = e.results?.[0]?.transcript;
+          if (top && (isWake(top, this.opts.name) || top.length > this.pending.length)) this.pending = top;
+          if (e.isFinal) return this.wake(this.pending);
+          return this.armSettle();
+        }
         for (const r of e.results ?? []) {
-          if (r?.transcript && isWake(r.transcript, this.opts.name)) return this.wake(r.transcript);
+          if (r?.transcript && isWake(r.transcript, this.opts.name)) {
+            if (!this.opts.settleMs || e.isFinal) return this.wake(r.transcript);
+            this.pending = r.transcript;
+            this.maxTimer = setTimeout(() => this.pending !== null && this.wake(this.pending), MAX_SETTLE_MS);
+            return this.armSettle();
+          }
         }
         this.errors = 0;
       }),
       this.engine.addListener('error', e => {
         if (!this.running) return;
+        if (this.pending !== null && !this.fired) return this.wake(this.pending);
         if (FATAL.has(e.error)) {
           this.stop();
           this.block(e.error);
@@ -83,6 +107,7 @@ export class WakeListener {
         this.schedule();
       }),
       this.engine.addListener('end', () => {
+        if (this.running && !this.fired && this.pending !== null) return this.wake(this.pending);
         if (this.running && !this.fired) this.schedule();
       }),
     );
@@ -95,6 +120,7 @@ export class WakeListener {
     this.running = false;
     if (this.timer) clearTimeout(this.timer);
     this.timer = undefined;
+    this.clearSettle();
     this.subs.forEach(s => s.remove());
     this.subs = [];
     try {
@@ -110,7 +136,22 @@ export class WakeListener {
     return 'blocked';
   }
 
+  private armSettle() {
+    if (this.settleTimer) clearTimeout(this.settleTimer);
+    this.settleTimer = setTimeout(() => this.pending !== null && this.wake(this.pending), this.opts.settleMs ?? 0);
+  }
+
+  private clearSettle() {
+    if (this.settleTimer) clearTimeout(this.settleTimer);
+    if (this.maxTimer) clearTimeout(this.maxTimer);
+    this.settleTimer = undefined;
+    this.maxTimer = undefined;
+    this.pending = null;
+  }
+
   private wake(transcript: string) {
+    if (this.fired) return;
+    this.clearSettle();
     this.fired = true;
     try {
       this.engine.abort();

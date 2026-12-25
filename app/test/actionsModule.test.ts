@@ -15,8 +15,21 @@ describe('awaaz-actions native module', () => {
     expect(xml).toContain('com.android.alarm.permission.SET_ALARM');
     expect(xml).toMatch(/<queries>[\s\S]*android.intent.category.LAUNCHER[\s\S]*<\/queries>/);
     expect(xml).toContain('android.intent.action.SET_TIMER');
-    // Torch and volume need no dangerous permission: nothing else is requested.
-    expect(xml.match(/uses-permission/g)).toHaveLength(1);
+    // Torch and volume need no dangerous permission. v0.2.1 adds only the user-granted
+    // "Display over other apps" (SYSTEM_ALERT_WINDOW) for the background confirm card.
+    expect(xml.match(/<uses-permission /g)).toHaveLength(2);
+    expect(xml).toContain('android.permission.SYSTEM_ALERT_WINDOW');
+    expect(xml).toContain('expo.modules.awaazactions.ConfirmReceiver');
+    expect(xml).toMatch(/ConfirmReceiver"\s+android:exported="false"/);
+  });
+  it('v0.2.1: background launcher and confirm are exposed', () => {
+    const kt = fs.readFileSync(path.join(dir, 'android/src/main/java/expo/modules/awaazactions/AwaazActionsModule.kt'), 'utf8');
+    for (const fn of ['openUrl', 'showConfirm', 'backgroundAccess', 'openOverlaySettings']) expect(kt).toContain(`Function("${fn}")`);
+    expect(kt).toContain('BackgroundLauncher.appVisible(ctx)');
+    const bl = fs.readFileSync(path.join(dir, 'android/src/main/java/expo/modules/awaazactions/BackgroundLauncher.kt'), 'utf8');
+    // Confirm "Haan" only opens the dialer / SMS app / WhatsApp; it never calls or sends itself.
+    expect(bl).not.toMatch(/ACTION_CALL\b|SmsManager|sendTextMessage/);
+    expect(bl).toContain('Intent.ACTION_DIAL');
   });
   it('Kotlin exposes every function the JS side calls', () => {
     const kt = fs.readFileSync(path.join(dir, 'android/src/main/java/expo/modules/awaazactions/AwaazActionsModule.kt'), 'utf8');

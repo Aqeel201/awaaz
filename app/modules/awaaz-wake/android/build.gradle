@@ -13,3 +13,8 @@ android {
     versionName "0.1.0"
   }
 }
+
+dependencies {
+  // HeadlessJsTaskService (background agent, v0.2.1).
+  implementation 'com.facebook.react:react-android'
+}

@@ -2,11 +2,26 @@
   <!-- Normal (install-time) permissions for a foreground service that uses the microphone. -->
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+  <!-- v0.2.1 background commands: keep the CPU awake while the background agent listens,
+       restart "Hey Awaaz" after a phone restart, and ask for the battery-optimization exemption. -->
+  <uses-permission android:name="android.permission.WAKE_LOCK" />
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+  <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
   <application>
+    <!-- stopWithTask=false: swiping Awaaz away from recents does not stop listening. -->
     <service
       android:name="expo.modules.awaazwake.AwaazWakeService"
       android:exported="false"
+      android:stopWithTask="false"
       android:foregroundServiceType="microphone" />
+    <receiver
+      android:name="expo.modules.awaazwake.WakeRestartReceiver"
+      android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED" />
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+      </intent-filter>
+    </receiver>
   </application>
 </manifest>

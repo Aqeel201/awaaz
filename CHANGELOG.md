@@ -2,6 +2,19 @@
 
 All notable changes to Awaaz. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [SemVer](https://semver.org/).
 
+## [0.2.1] - 2026-12-25 (background commands)
+### Added
+- "Hey Awaaz" + a command runs while Awaaz is in the background or swiped away: headless JS agent `AwaazAgent` (`src/background/`) inside the microphone service, reusing the app's parser, actions and TTS; spoken replies; commands added to Chat history.
+- Call / SMS / WhatsApp from the background ask first: heads-up notification with Nahi / Haan and, with "Display over other apps", an on-screen card. Haan only opens the app with things filled in.
+- `BackgroundLauncher` (Kotlin): opens screens from the background when Android allows it (Accessibility on, or Display over other apps), otherwise a tap-to-open notification reported honestly as `notified`.
+- Service survives swipe-away: `stopWithTask=false`, `START_STICKY`, restart alarm in `onTaskRemoved`, boot / app-update receiver (switch on only), "tap to resume" notice when Android refuses.
+- Settings section "APP BAND HO TAB" (Roman Urdu): Display over other apps, Accessibility status, battery-optimization exemption, maker Autostart screen, honest Force-stop note.
+- Tests for the agent, settle-on-wake, `commandAfterWake`, background actions, settings and the native manifests.
+### Changed
+- The wake hook stops the service only when the switch is turned off (not when the screen goes away); the in-app listener runs only while the app is on screen.
+- App entry is `index.js` (registers the headless task, then `expo-router/entry`).
+- Version 0.2.1, versionCode 7, runtime 0.2.1 (native changes; 0.2.0 OTAs do not apply).
+
 ## [0.2.0] - 2026-12-25 (Day 7: "Hey Awaaz" wake word)
 ### Added
 - Settings switch "Hey <name> se jagayein" (off by default): background listening with a microphone foreground service (`modules/awaaz-wake`) and a continuous speech-recognition listener matched against the assistant name.
