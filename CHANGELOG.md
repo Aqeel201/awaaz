@@ -2,6 +2,17 @@
 
 All notable changes to Awaaz. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [SemVer](https://semver.org/).
 
+## [0.3.0] - 2026-12-26 (Day 8: contact nicknames + contacts sync)
+### Added
+- `src/contacts/`: contact matching (`match.ts`: nicknames, saved names, Ammi/Mummy/Mom style alias groups, ambiguity detection, Pakistani number cleanup to +92), phone sync via `expo-contacts` (`phone.ts`), nickname + contact cache in AsyncStorage (`store.ts`), lookup helpers (`resolve.ts`).
+- Settings -> "Contacts aur nicknames" screen: sync button, add / remove nicknames (`app/settings/contacts.tsx`).
+- Call / SMS / WhatsApp now open the dialer, SMS app or the exact WhatsApp chat with the contact's number filled in; still only after the confirm "Haan", and the user presses Call / Send.
+- The Confirm screen and the background confirm card show the real contact name and number.
+### Changed
+- Several matches (two "Ali"s) or no match never guesses: the app opens without a number and says why.
+- `expo-contacts` config plugin (native change): version 0.3.0, versionCode 8, runtime 0.3.0 (0.2.x OTAs do not apply).
+- Tests: 385 passing.
+
 ## [0.2.1] - 2026-12-25 (background commands)
 ### Added
 - "Hey Awaaz" + a command runs while Awaaz is in the background or swiped away: headless JS agent `AwaazAgent` (`src/background/`) inside the microphone service, reusing the app's parser, actions and TTS; spoken replies; commands added to Chat history.

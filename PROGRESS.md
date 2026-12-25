@@ -1,6 +1,25 @@
 # Awaaz — Progress (live)
 
-_Last update: 2026-12-25 · branch `feat/2026-12-25-background-commands` → `main` · v0.2.1 (versionCode 7)_
+_Last update: 2026-12-26 · branch `feat/2026-12-26-contact-nicknames` → `main` · v0.3.0 (versionCode 8)_
+
+## ✅ Din 8 (2026-12-26, v0.3.0 APK): Contact nicknames + contacts sync
+
+- **"Ammi ko call lagao" ab sahi number ke saath:** Awaaz phone ke contacts parhti hai aur naam se number dhoondti hai. Dialer mein number likha hota hai, WhatsApp seedha usi ki chat kholta hai (message likha hua), SMS bhi usi number par.
+- **Nicknames:** Settings → "Contacts aur nicknames" mein "Contacts sync karein" dabayein, phir nickname (jaise Ammi, Boss) ke saath contact chunein. Bina nickname ke bhi Ammi = Mummy / Mom / Amma, Abbu = Papa / Dad, Bhai = Brother wagera pehchane jate hain.
+- **Imandari:** do "Ali" hon to Awaaz andaza nahi lagati; number nahi likhti aur batati hai "Kai Ali mile, aap chunein". Nahi mila to bhi saaf bolti hai. Call / message ab bhi sirf aap ke Haan ke baad, aur Send / Call aap hi dabate hain.
+- **Background mein bhi:** "Hey Awaaz" wali confirm card / notification mein asli naam aur number nazar aata hai.
+- **Tests:** 357 se 385 ✅, typecheck ✅. Native plugin (expo-contacts) badla, isliye naya APK (0.3.0, versionCode 8).
+- **Note:** Pakistani local numbers (03xx…) ko +92 samjha jata hai (andaza: user Pakistan mein hai). Is screen ka Figma design nahi tha, isliye Settings ke card style mein banai.
+
+### 📘 Seekho: Contact matching
+- **File:** `app/src/contacts/match.ts`
+- **Concept:** Pehle user ka nickname, phir poora naam, phir "alias" (Ammi ↔ Mummy). Har tier mein agar ek se zyada nateeje hon to `ambiguous` wapas aata hai, kabhi chup chap guess nahi.
+```ts
+resolveContactName('Ammi', contacts, { ammi: '42' }) // → { status: 'found', via: 'nickname' }
+```
+- **Sabaq:** background mein permission kabhi nahi poochhte (`getPermissionsAsync` sirf dekhta hai); na mile to pichhli sync ki copy use hoti hai.
+
+⏭️ **Agla (Din 9):** WhatsApp auto-send (Accessibility service, confirm ke baad).
 
 ## ✅ 0.2.1 (2026-12-25): app band ho tab bhi "Hey Awaaz" kaam kare
 
