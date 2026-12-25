@@ -9,6 +9,7 @@ import { AppRegistry, AppState } from 'react-native';
 import { AwaazActions } from '../../modules/awaaz-actions';
 import { AwaazWake } from '../../modules/awaaz-wake';
 import { backgroundDeps, runAction } from '../actions/execute';
+import { withContact } from '../contacts/resolve';
 import { parseIntent } from '../brain';
 import { weatherReply } from '../brain/weather';
 import { addMessages } from '../chat/store';
@@ -38,6 +39,7 @@ export function defaultAgentDeps(): AgentDeps {
     },
     parse: text => parseIntent(text),
     run: intent => runAction(intent, backgroundDeps(AwaazActions)),
+    resolve: intent => withContact(intent),
     confirm: (title, body, yes, urls) => AwaazActions?.showConfirm?.(title, body, yes, urls) ?? null,
     weather: day => weatherReply(day),
     speak: text => speakReply(text, voice),

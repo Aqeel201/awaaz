@@ -9,6 +9,7 @@ import { Linking } from 'react-native';
 
 import { AwaazActions, type AwaazActionsApi, type NativeStatus } from '../../modules/awaaz-actions';
 import type { Intent } from '../brain/intents';
+import { lookupContact, withContact, type ContactDeps, defaultContactDeps } from '../contacts/resolve';
 import { resolveApp } from './apps';
 import { dialUrl, googleSearchUrl, playStoreUrls, smsUrl, whatsappUrls, youtubeSearchUrl } from './urls';
 
@@ -30,9 +31,11 @@ export interface ActionResult {
 export interface ActionDeps {
   native: AwaazActionsApi | null;
   openURL: (url: string) => Promise<unknown>;
+  /** Phone contacts + nicknames (Day 8). Absent in tests that do not need them. */
+  contacts?: ContactDeps;
 }
 
-export const defaultDeps = (): ActionDeps => ({ native: AwaazActions, openURL: url => Linking.openURL(url) });
+export const defaultDeps = (): ActionDeps => ({ native: AwaazActions, openURL: url => Linking.openURL(url), contacts: defaultContactDeps });
 
 /**
  * v0.2.1: deps for the background agent (app closed). Links go through the native launcher, which
@@ -40,6 +43,7 @@ export const defaultDeps = (): ActionDeps => ({ native: AwaazActions, openURL: u
  */
 export const backgroundDeps = (native: AwaazActionsApi | null = AwaazActions): ActionDeps => ({
   native,
+  contacts: defaultContactDeps,
   openURL: async url => {
     if (!native?.openUrl) throw new Error('old_apk');
     const s = native.openUrl(url);
@@ -219,21 +223,38 @@ function radioSettings(i: Intent, deps: ActionDeps): ActionResult {
   return { ok: true, title: `${name} settings khul gayi`, sub: `Android apps ko ${name} khud ${on ? 'on' : 'band'} nahi karne deta. Yahan se ${on ? 'on' : 'band'} karein`, line, status: 'Settings khuli' };
 }
 
-async function message(i: Intent, deps: ActionDeps): Promise<ActionResult> {
+async function message(i0: Intent, deps: ActionDeps): Promise<ActionResult> {
+  let i = i0;
+  let note = '';
+  if (deps.contacts && i.contact && !i.number) {
+    const { resolution, readable } = await lookupContact(i.contact, deps.contacts);
+    if (resolution.status === 'found') i = await withContact(i, deps.contacts);
+    else if (resolution.status === 'ambiguous') note = `Kai “${i.contact}” mile (${resolution.candidates.slice(0, 3).map(c => c.name).join(', ')}): aap khud chunein, ya Settings mein nickname set karein`;
+    else note = readable ? `“${i.contact}” contacts mein nahi mila: aap khud chunein` : 'Contacts nahi parhe (Settings mein Contacts sync karein): aap khud chunein';
+  }
   const name = i.contact ?? 'Contact';
+  const num = i.number;
   const text = i.message ? i.message.charAt(0).toUpperCase() + i.message.slice(1) : undefined;
+  const pickSub = (app: string) => (note ? `${note}. ${app} mein chun kar aage barhein` : `${name} chunein, phir Send dabayein`);
   if (i.type === 'call') {
-    const ok = await openFirst(deps, [dialUrl()]);
+    const ok = await openFirst(deps, [dialUrl(num)]);
     if (ok === 'notified') return notified('Dialer', `Call · ${name}`);
     if (!ok) return fail('Dialer nahi khula', 'Phone app nahi mili', `Call · ${name}`);
-    return { ok: true, title: 'Dialer khul gaya', sub: `${name} ka number chun kar Call dabayein`, line: `Call · ${name}`, status: 'Dialer khula' };
+    return {
+      ok: true,
+      title: 'Dialer khul gaya',
+      sub: num ? `${name} ka number likha hai, Call dabayein` : note ? `${note}. Dialer mein number chun kar Call dabayein` : `${name} ka number chun kar Call dabayein`,
+      line: `Call · ${name}`,
+      status: num ? 'Number likh diya, aap call karein' : 'Dialer khula',
+    };
   }
   const wa = i.type === 'whatsapp';
   const line = text ? `“${text}”` : `${wa ? 'WhatsApp' : 'SMS'} · ${name}`;
-  const ok = await openFirst(deps, wa ? whatsappUrls(text) : [smsUrl(text)]);
+  const ok = await openFirst(deps, wa ? whatsappUrls(text, num) : [smsUrl(text, num)]);
   if (ok === 'notified') return notified(wa ? 'WhatsApp' : 'SMS', line);
   if (!ok) return fail(wa ? 'WhatsApp nahi khula' : 'SMS app nahi khuli', wa ? 'WhatsApp phone par nahi mili' : 'Messages app nahi mili', line);
-  return { ok: true, title: wa ? 'WhatsApp khul gaya' : 'SMS app khul gayi', sub: `${name} ${wa ? 'ki chat' : ''} chunein, phir Send dabayein`.replace(/\s+/g, ' '), line, status: text ? 'Message likh diya, aap bhejein' : 'Khul gaya' };
+  const sub = num ? `${name} ki chat khul gayi, Send dabayein` : pickSub(wa ? 'WhatsApp' : 'SMS app').replace(/\s+/g, ' ');
+  return { ok: true, title: wa ? 'WhatsApp khul gaya' : 'SMS app khul gayi', sub: `${sub}`.replace(/\s+/g, ' '), line, status: num ? (text ? 'Chat khuli, message likha hai: aap bhejein' : 'Chat khuli') : text ? 'Message likh diya, aap bhejein' : 'Khul gaya' };
 }
 
 /** Runs the intent for real. Never throws: unexpected errors come back as a failed result. */

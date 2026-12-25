@@ -12,8 +12,10 @@ export const youtubeSearchUrl = (q?: string) => (q && q.trim() ? `https://www.yo
 export const playStoreUrls = (q: string) => [`market://search?q=${enc(q)}&c=apps`, `https://play.google.com/store/search?q=${enc(q)}&c=apps`];
 
 /** WhatsApp with the text typed in (user picks the chat and presses Send), then wa.me as fallback. */
-export const whatsappUrls = (text?: string) => {
+export const whatsappUrls = (text?: string, number?: string) => {
   const t = text ? enc(text) : '';
+  const d = number ? number.replace(/\D/g, '') : '';
+  if (d) return [`whatsapp://send?phone=${d}&text=${t}`, `https://wa.me/${d}?text=${t}`];
   return [`whatsapp://send?text=${t}`, `https://wa.me/?text=${t}`];
 };
 

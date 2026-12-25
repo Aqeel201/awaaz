@@ -21,6 +21,7 @@ function ThemedStack() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="(onboarding)" options={{ animation: 'fade' }} />
         <Stack.Screen name="settings/index" />
+        <Stack.Screen name="settings/contacts" />
         <Stack.Screen name="listening" options={{ animation: 'fade' }} />
         <Stack.Screen name="thinking" options={{ animation: 'fade' }} />
         <Stack.Screen name="confirm" options={{ animation: 'fade' }} />

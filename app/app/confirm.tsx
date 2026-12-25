@@ -33,7 +33,12 @@ export default function Confirm() {
   const saveEdit = () => {
     const base = action.intent;
     if (base) {
-      const next = intentToAction({ ...base, contact: draftName.trim() || undefined, message: draftMsg.trim() || undefined }, action.phrase);
+      const name = draftName.trim() || undefined;
+      const renamed = name !== base.contact;
+      // A changed name drops the old number; execute looks the new name up again.
+      const edited = { ...base, contact: name, message: draftMsg.trim() || undefined };
+      if (renamed) delete edited.number;
+      const next = intentToAction(edited, action.phrase);
       setActionObject(next);
       setAction(next);
     }
