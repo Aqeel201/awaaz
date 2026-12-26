@@ -67,6 +67,7 @@ export default function Settings() {
         <View style={card}>
           <ToggleRow icon="mic" label={`${wakePhrase(ob.name)} se jagayein`} k="wakeWord" prefs={prefs} toggle={toggle} onPress={onToggleWake} />
           <ToggleRow icon="shield" divider label="Bhejne se pehle poochein" k="confirmBeforeSend" prefs={prefs} toggle={toggle} />
+          <ToggleRow icon="send" divider label="WhatsApp message khud bhejein" k="autoSendWhatsApp" prefs={prefs} toggle={toggle} />
           <ToggleRow icon="lock" label="Lock screen par chale" k="lockScreen" prefs={prefs} toggle={toggle} divider />
           <ToggleRow icon="bubble" label="Floating bubble" k="floatingBubble" prefs={prefs} toggle={toggle} divider />
         </View>

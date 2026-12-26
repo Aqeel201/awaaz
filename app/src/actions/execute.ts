@@ -10,7 +10,9 @@ import { Linking } from 'react-native';
 import { AwaazActions, type AwaazActionsApi, type NativeStatus } from '../../modules/awaaz-actions';
 import type { Intent } from '../brain/intents';
 import { lookupContact, withContact, type ContactDeps, defaultContactDeps } from '../contacts/resolve';
+import type { AutoSendApi } from '../../modules/awaaz-accessibility';
 import { resolveApp } from './apps';
+import { defaultAutoSend, withAutoSend } from './autosend';
 import { dialUrl, googleSearchUrl, playStoreUrls, smsUrl, whatsappUrls, youtubeSearchUrl } from './urls';
 
 export interface ActionResult {
@@ -33,9 +35,12 @@ export interface ActionDeps {
   openURL: (url: string) => Promise<unknown>;
   /** Phone contacts + nicknames (Day 8). Absent in tests that do not need them. */
   contacts?: ContactDeps;
+  /** Day 9: presses WhatsApp's Send after the confirm. Absent / null = never auto-sends. */
+  autoSend?: AutoSendApi | null;
+  sleep?: (ms: number) => Promise<unknown>;
 }
 
-export const defaultDeps = (): ActionDeps => ({ native: AwaazActions, openURL: url => Linking.openURL(url), contacts: defaultContactDeps });
+export const defaultDeps = (): ActionDeps => ({ native: AwaazActions, openURL: url => Linking.openURL(url), contacts: defaultContactDeps, autoSend: defaultAutoSend });
 
 /**
  * v0.2.1: deps for the background agent (app closed). Links go through the native launcher, which
@@ -44,6 +49,7 @@ export const defaultDeps = (): ActionDeps => ({ native: AwaazActions, openURL: u
 export const backgroundDeps = (native: AwaazActionsApi | null = AwaazActions): ActionDeps => ({
   native,
   contacts: defaultContactDeps,
+  autoSend: defaultAutoSend,
   openURL: async url => {
     if (!native?.openUrl) throw new Error('old_apk');
     const s = native.openUrl(url);
@@ -250,11 +256,16 @@ async function message(i0: Intent, deps: ActionDeps): Promise<ActionResult> {
   }
   const wa = i.type === 'whatsapp';
   const line = text ? `“${text}”` : `${wa ? 'WhatsApp' : 'SMS'} · ${name}`;
-  const ok = await openFirst(deps, wa ? whatsappUrls(text, num) : [smsUrl(text, num)]);
+  // Auto-send only for WhatsApp with a known number and a message: the chat is then already the right one.
+  const canAuto = wa && !!num && !!text;
+  const { opened: ok, outcome } = canAuto
+    ? await withAutoSend(deps.autoSend, () => openFirst(deps, whatsappUrls(text, num)), deps.sleep)
+    : { opened: await openFirst(deps, wa ? whatsappUrls(text, num) : [smsUrl(text, num)]), outcome: 'off' as const };
   if (ok === 'notified') return notified(wa ? 'WhatsApp' : 'SMS', line);
   if (!ok) return fail(wa ? 'WhatsApp nahi khula' : 'SMS app nahi khuli', wa ? 'WhatsApp phone par nahi mili' : 'Messages app nahi mili', line);
-  const sub = num ? `${name} ki chat khul gayi, Send dabayein` : pickSub(wa ? 'WhatsApp' : 'SMS app').replace(/\s+/g, ' ');
-  return { ok: true, title: wa ? 'WhatsApp khul gaya' : 'SMS app khul gayi', sub: `${sub}`.replace(/\s+/g, ' '), line, status: num ? (text ? 'Chat khuli, message likha hai: aap bhejein' : 'Chat khuli') : text ? 'Message likh diya, aap bhejein' : 'Khul gaya' };
+  if (outcome === 'sent') return { ok: true, title: 'WhatsApp message bhej diya', sub: `${name} ki chat mein Send dabaya gaya`, line, status: 'Bhej diya' };
+  const sub = outcome === 'timeout' ? `${name} ki chat khul gayi, auto-send nahi hua: Send khud dabayein` : num ? `${name} ki chat khul gayi, Send dabayein` : pickSub(wa ? 'WhatsApp' : 'SMS app').replace(/\s+/g, ' ');
+  return { ok: true, title: wa ? 'WhatsApp khul gaya' : 'SMS app khul gayi', sub: `${sub}`.replace(/\s+/g, ' '), line, status: outcome === 'timeout' ? 'Chat khuli, auto-send nahi hua' : num ? (text ? 'Chat khuli, message likha hai: aap bhejein' : 'Chat khuli') : text ? 'Message likh diya, aap bhejein' : 'Khul gaya' };
 }
 
 /** Runs the intent for real. Never throws: unexpected errors come back as a failed result. */

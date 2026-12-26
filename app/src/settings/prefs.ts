@@ -8,9 +8,11 @@ export interface BehaviourPrefs {
   floatingBubble: boolean;
   /** "Hey Awaaz" background listening (Day 7). Off until the user turns it on. */
   wakeWord: boolean;
+  /** Day 9: after Haan, Awaaz presses WhatsApp's Send itself (needs the Accessibility service). */
+  autoSendWhatsApp: boolean;
 }
 
-export const DEFAULT_PREFS: BehaviourPrefs = { confirmBeforeSend: true, lockScreen: true, floatingBubble: false, wakeWord: false };
+export const DEFAULT_PREFS: BehaviourPrefs = { confirmBeforeSend: true, lockScreen: true, floatingBubble: false, wakeWord: false, autoSendWhatsApp: true };
 export const PREFS_KEY = 'awaaz.settings.behaviour';
 
 export function parsePrefs(raw: string | null | undefined): BehaviourPrefs {
@@ -18,7 +20,7 @@ export function parsePrefs(raw: string | null | undefined): BehaviourPrefs {
   try {
     const v = JSON.parse(raw) as Partial<Record<keyof BehaviourPrefs, unknown>>;
     const pick = (k: keyof BehaviourPrefs) => (typeof v[k] === 'boolean' ? (v[k] as boolean) : DEFAULT_PREFS[k]);
-    return { confirmBeforeSend: pick('confirmBeforeSend'), lockScreen: pick('lockScreen'), floatingBubble: pick('floatingBubble'), wakeWord: pick('wakeWord') };
+    return { confirmBeforeSend: pick('confirmBeforeSend'), lockScreen: pick('lockScreen'), floatingBubble: pick('floatingBubble'), wakeWord: pick('wakeWord'), autoSendWhatsApp: pick('autoSendWhatsApp') };
   } catch {
     return { ...DEFAULT_PREFS };
   }
