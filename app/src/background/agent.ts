@@ -91,7 +91,7 @@ export function confirmText(i: Intent): { title: string; body: string } {
   const app = i.type === 'whatsapp' ? 'WhatsApp' : 'SMS app';
   return {
     title: `${i.type === 'whatsapp' ? 'WhatsApp' : 'SMS'} · ${name}`,
-    body: `${msg ? `“${msg}”` : 'Message abhi khaali hai.'} Haan dabane par ${app} khulegi, message likha hoga; Send aap dabayenge.`,
+    body: `${msg ? `“${msg}”` : 'Message abhi khaali hai.'} Haan dabane par ${app} khulegi, message likha hoga; ${i.type === 'whatsapp' && i.number ? 'Accessibility on ho to Send Awaaz dabayegi, warna aap.' : 'Send aap dabayenge.'}`,
   };
 }
 

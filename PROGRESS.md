@@ -2,6 +2,20 @@
 
 _Last update: 2026-12-26 · branch `feat/2026-12-26-contact-nicknames` → `main` · v0.3.0 (versionCode 8)_
 
+## ✅ Din 9 (2026-12-27, v0.4.0 APK): WhatsApp auto-send
+
+- **Haan ke baad Send bhi khud:** Awaaz chat kholti hai, message likha hota hai, aur Accessibility service Send dabati hai. "Bhej diya" tabhi likha jata hai jab service ne sach mein Send dabaya.
+- **Safety:** service sirf WhatsApp mein, sirf Haan ke baad 15 second ki window mein, sirf aik click; kuch parhti/save nahi karti. SMS, call aur anjaan contact par kabhi auto-send nahi.
+- **Fallback:** na ho paye to "auto-send nahi hua: Send khud dabayein". Settings → Behaviour → "WhatsApp message khud bhejein" switch (Accessibility on honi chahiye).
+- **Tests:** 385 se 396 ✅, typecheck ✅. Native service badli, isliye naya APK (0.4.0, versionCode 9).
+- **Note:** asli phone par WhatsApp ke Send button ka test baqi hai (WhatsApp UI badalta rehta hai).
+
+### 📘 Seekho: AccessibilityService
+- **File:** `app/plugins/withAwaazAccessibility.js`
+- **Concept:** service ko `canRetrieveWindowContent` aur `flagReportViewIds` chahiye taake `rootInActiveWindow` mein button (id/send) mil sake; `performAction(ACTION_CLICK)` click karta hai. App aur service SharedPreferences se baat karte hain ("armed" flag).
+
+⏭️ **Agla (Din 10):** Chat history (SQLite) + "pichli baat yaad rakho".
+
 ## ✅ Din 8 (2026-12-26, v0.3.0 APK): Contact nicknames + contacts sync
 
 - **"Ammi ko call lagao" ab sahi number ke saath:** Awaaz phone ke contacts parhti hai aur naam se number dhoondti hai. Dialer mein number likha hota hai, WhatsApp seedha usi ki chat kholta hai (message likha hua), SMS bhi usi number par.
