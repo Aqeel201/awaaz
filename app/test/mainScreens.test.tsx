@@ -3,7 +3,8 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Alert, Dimensions, Linking } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { CHAT_KEY, parseHistory, resetChatForTests } from '../src/chat/store';
+import { loadMessages } from '../src/chat/db';
+import { CHAT_KEY, resetChatForTests } from '../src/chat/store';
 import { setCurrentAction } from '../src/flow/model';
 import { makeFrame } from '../src/layout/designFrame';
 import { ThemeProvider } from '../src/theme/ThemeProvider';
@@ -347,7 +348,7 @@ describe('12 Done', () => {
   it('writes the exchange to the chat history exactly once', async () => {
     await wrap(<Done />);
     await act(async () => jest.advanceTimersByTime(100));
-    const saved = parseHistory(await AsyncStorage.getItem(CHAT_KEY)) ?? [];
+    const saved = await loadMessages();
     const mine = saved.filter(m => m.role === 'action' && m.title === 'WhatsApp · Ali Raza');
     expect(mine.length).toBeGreaterThanOrEqual(1);
     expect(saved.filter(m => m.role === 'user' && m.text.includes('Ali ko WhatsApp')).length).toBe(mine.length);

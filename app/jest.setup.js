@@ -82,3 +82,36 @@ jest.mock('expo-contacts', () => {
     getContactsAsync: jest.fn(async () => ({ data: state.data })),
   };
 });
+
+// expo-sqlite is native: a tiny in-memory stand-in that understands only the statements src/chat/db.ts runs.
+jest.mock('expo-sqlite', () => {
+  const state = { messages: new Map(), kv: new Map(), n: 0 };
+  const fake = {
+    execAsync: async () => undefined,
+    runAsync: async (sql, params = []) => {
+      if (/INSERT OR REPLACE INTO messages/.test(sql)) {
+        const [id, at, role, json] = params;
+        const prev = state.messages.get(id);
+        state.messages.set(id, { id, at, role, json, rowid: prev ? prev.rowid : ++state.n });
+      } else if (/DELETE FROM messages/.test(sql)) state.messages.clear();
+      else if (/INSERT OR REPLACE INTO kv/.test(sql)) state.kv.set(params[0], params[1]);
+      else throw new Error(`fake sqlite: unsupported ${sql}`);
+    },
+    getAllAsync: async sql => {
+      if (!/FROM messages/.test(sql)) throw new Error(`fake sqlite: unsupported ${sql}`);
+      return [...state.messages.values()].sort((a, b) => a.at - b.at || a.rowid - b.rowid).map(r => ({ json: r.json }));
+    },
+    getFirstAsync: async (sql, params = []) => {
+      if (!/FROM kv/.test(sql)) throw new Error(`fake sqlite: unsupported ${sql}`);
+      return state.kv.has(params[0]) ? { v: state.kv.get(params[0]) } : null;
+    },
+  };
+  return {
+    openDatabaseAsync: async () => fake,
+    __reset: () => {
+      state.messages.clear();
+      state.kv.clear();
+      state.n = 0;
+    },
+  };
+});
