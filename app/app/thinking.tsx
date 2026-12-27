@@ -6,7 +6,8 @@ import { Icon } from '../src/components';
 import { AppHeader, DText, DesignOrb, FloatCard } from '../src/components/main';
 import { ScreenBackground } from '../src/components/onboarding';
 import { runAction } from '../src/actions/execute';
-import { intentToAction, parseIntent } from '../src/brain';
+import { intentToAction } from '../src/brain';
+import { parseWithMemory } from '../src/brain/memory';
 import { withContact } from '../src/contacts/resolve';
 import { isDirect } from '../src/brain/toAction';
 import { weatherReply } from '../src/brain/weather';
@@ -63,7 +64,7 @@ export default function Thinking() {
     if (!live) return;
     let alive = true;
     const text = getHeard();
-    parseIntent(text).then(async intent => {
+    parseWithMemory(text).then(async intent => {
       if (!alive) return;
       // Day 8: call / SMS / WhatsApp show the real contact (and number) when exactly one matches.
       const found = intent.type === 'call' || intent.type === 'sms' || intent.type === 'whatsapp' ? await withContact(intent) : intent;
