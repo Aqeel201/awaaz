@@ -2,10 +2,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 
 import type { IconName } from '../components/Icon';
+import { clearMessages, resetDbForTests, getKv, insertMessages, loadMessages, setKv } from './db';
 
 /**
- * Chat history (screen 13). Day 3 keeps it in AsyncStorage; Day 10 moves it to SQLite
- * ("pichli baat yaad rakho"). Messages: what the user said, what Awaaz did (action card), and
+ * Chat history (screen 13). Days 3-9 kept it in AsyncStorage; since Day 10 it lives in SQLite
+ * (see ./db.ts, "pichli baat yaad rakho") and the old AsyncStorage copy is migrated once. Messages: what the user said, what Awaaz did (action card), and
  * plain Awaaz replies.
  */
 export type ChatMessage =
@@ -13,7 +14,9 @@ export type ChatMessage =
   | { id: string; at: number; role: 'action'; title: string; body: string; status: string; tileIcon: IconName; tile: 'green' | 'teal' | 'coral' }
   | { id: string; at: number; role: 'assistant'; text: string };
 
+/** Legacy AsyncStorage key (Days 3-9); only read once, to migrate into SQLite. */
 export const CHAT_KEY = 'awaaz.chat.v1';
+const MIGRATED = 'chat.migrated.v1';
 
 /**
  * The design's sample conversation (screen 13). Days 3–4 seeded it on first run; since Day 5 new
@@ -65,21 +68,28 @@ const listeners = new Set<Listener>();
 let seq = 0;
 
 const emit = () => listeners.forEach(l => l());
-const save = () => AsyncStorage.setItem(CHAT_KEY, JSON.stringify(messages)).catch(() => undefined);
 
 export const newId = () => `m${Date.now().toString(36)}${(seq++).toString(36)}`;
+
+/** One-time move of the Day 3-9 AsyncStorage history into SQLite (the old copy is removed after). */
+async function migrateLegacy(): Promise<void> {
+  if ((await getKv(MIGRATED)) === '1') return;
+  const legacy = parseHistory(await AsyncStorage.getItem(CHAT_KEY));
+  if (legacy) await insertMessages(withoutDemoSeed(legacy));
+  await setKv(MIGRATED, '1');
+  if (legacy) await AsyncStorage.removeItem(CHAT_KEY);
+}
 
 export function loadChat(): Promise<void> {
   if (loaded) return Promise.resolve();
   if (!loading) {
-    loading = AsyncStorage.getItem(CHAT_KEY)
-      .then(raw => {
-        const parsed = parseHistory(raw);
-        const clean = parsed ? withoutDemoSeed(parsed) : [];
+    loading = migrateLegacy()
+      .catch(() => undefined)
+      .then(() => loadMessages())
+      .then(saved => {
         // Merge with anything added while loading (addMessages before load finished).
-        messages = [...clean, ...messages.filter(m => !clean.some(c => c.id === m.id))];
+        messages = [...saved, ...messages.filter(m => !saved.some(c => c.id === m.id))];
         loaded = true;
-        if (parsed && clean.length !== parsed.length) save();
         emit();
       })
       .catch(() => {
@@ -93,7 +103,7 @@ export function loadChat(): Promise<void> {
 export function addMessages(...m: ChatMessage[]) {
   const go = () => {
     messages = [...messages, ...m];
-    save();
+    insertMessages(m).catch(() => undefined);
     emit();
   };
   if (loaded) go();
@@ -103,12 +113,20 @@ export function addMessages(...m: ChatMessage[]) {
 export function clearChat() {
   messages = [];
   loaded = true;
-  save();
+  clearMessages().catch(() => undefined);
   emit();
 }
 
-/** Test helper: forget everything in memory. */
+/** Test helper: like a fresh app process: forget what is in memory, keep the database. */
+export function simulateRestartForTests() {
+  messages = [];
+  loaded = false;
+  loading = null;
+}
+
+/** Test helper: forget everything in memory and in the database. */
 export function resetChatForTests() {
+  resetDbForTests();
   messages = [];
   loaded = false;
   loading = null;
@@ -120,6 +138,9 @@ const subscribe = (l: Listener) => {
   return () => listeners.delete(l);
 };
 const snapshot = () => messages;
+
+/** Current in-memory list (for non-React code). */
+export const getChatMessages = (): ChatMessage[] => messages;
 
 export function useChat(): ChatMessage[] {
   const m = useSyncExternalStore(subscribe, snapshot, snapshot);

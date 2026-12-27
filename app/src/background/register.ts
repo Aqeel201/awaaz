@@ -10,7 +10,7 @@ import { AwaazActions } from '../../modules/awaaz-actions';
 import { AwaazWake } from '../../modules/awaaz-wake';
 import { backgroundDeps, runAction } from '../actions/execute';
 import { withContact } from '../contacts/resolve';
-import { parseIntent } from '../brain';
+import { parseWithMemory } from '../brain/memory';
 import { weatherReply } from '../brain/weather';
 import { addMessages } from '../chat/store';
 import { DEFAULT_NAME, DEFAULT_VOICE, ONBOARDING_KEYS, isValidName, isVoiceId, type VoiceId } from '../onboarding/model';
@@ -37,7 +37,7 @@ export function defaultAgentDeps(): AgentDeps {
       if (isVoiceId(v)) voice = v;
       return { enabled: parsePrefs(kv[PREFS_KEY]).wakeWord && kv[ONBOARDING_KEYS.done] === '1', name: name && isValidName(name) ? name.trim() : DEFAULT_NAME };
     },
-    parse: text => parseIntent(text),
+    parse: text => parseWithMemory(text),
     run: intent => runAction(intent, backgroundDeps(AwaazActions)),
     resolve: intent => withContact(intent),
     confirm: (title, body, yes, urls) => AwaazActions?.showConfirm?.(title, body, yes, urls) ?? null,
