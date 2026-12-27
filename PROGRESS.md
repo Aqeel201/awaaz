@@ -2,6 +2,24 @@
 
 _Last update: 2026-12-26 · branch `feat/2026-12-26-contact-nicknames` → `main` · v0.3.0 (versionCode 8)_
 
+## ✅ Din 10 (2026-12-28, v0.5.0 APK): Chat history (SQLite) + "pichli baat yaad rakho"
+
+- **Chat history ab SQLite mein:** app band karke kholein, purani baatein wahin milti hain. Purani (AsyncStorage) history ek baar khud naye database mein chali jati hai, kuch delete nahi hota.
+- **Pichli baat yaad:** "torch on karo" ke baad "wahi dobara karo" / "phir se" wohi kaam karta hai. "Ammi ko call lagao" ke baad "usko WhatsApp karo ke main late hoon" mein wohi contact use hota hai.
+- **Hudood:** yaad sirf phone par, 6 ghante tak; number kabhi save nahi hota; samajh na aaye to andaza nahi lagati. Call/SMS/WhatsApp ab bhi Haan ke baad.
+- **Background mein bhi:** "Hey Awaaz" wala agent bhi yehi yaad istemal karta hai.
+- **Tests:** 396 se 406 ✅, typecheck ✅. Naya native module (expo-sqlite), isliye naya APK (0.5.0, versionCode 10).
+- **Note:** LLM (Gemini) ko abhi pichli baat nahi bheji jati, sirf offline rules follow-up samajhte hain.
+
+### 📘 Seekho: SQLite
+- **File:** `app/src/chat/db.ts`
+- **Concept:** `openDatabaseAsync` se database, `CREATE TABLE IF NOT EXISTS` har baar safe, `INSERT OR REPLACE` se duplicate nahi banta. Migration ke liye `kv` table mein "migrated" flag, taake purana data sirf ek baar jaye.
+```ts
+await d.runAsync('INSERT OR REPLACE INTO kv (k, v) VALUES (?, ?)', [key, value]);
+```
+
+⏭️ **Agla (Din 11):** SCHEDULE.md dekhein.
+
 ## ✅ Din 9 (2026-12-27, v0.4.0 APK): WhatsApp auto-send
 
 - **Haan ke baad Send bhi khud:** Awaaz chat kholti hai, message likha hota hai, aur Accessibility service Send dabati hai. "Bhej diya" tabhi likha jata hai jab service ne sach mein Send dabaya.

@@ -1,5 +1,6 @@
 import { clock12, DEMO_ACTIONS, getCurrentAction, isOnline, setCurrentAction, transcriptAt, words } from '../src/flow/model';
-import { addMessages, CHAT_KEY, clearChat, dayLabel, loadChat, parseHistory, resetChatForTests, sampleHistory, withoutDemoSeed } from '../src/chat/store';
+import { loadMessages } from '../src/chat/db';
+import { getChatMessages, simulateRestartForTests, addMessages, CHAT_KEY, clearChat, dayLabel, loadChat, parseHistory, resetChatForTests, sampleHistory, withoutDemoSeed } from '../src/chat/store';
 import { defaultState, parseState, ROUTINES } from '../src/routines/model';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -72,6 +73,7 @@ describe('chat store', () => {
   });
   it('new installs start empty (no demo seed)', async () => {
     await loadChat();
+    expect(await loadMessages()).toEqual([]);
     expect(await AsyncStorage.getItem(CHAT_KEY)).toBeNull();
   });
   it('old installs: the untouched demo seed is removed, real messages stay', async () => {
@@ -80,8 +82,9 @@ describe('chat store', () => {
     const edited = { ...seeded[5], text: 'changed by hand' };
     await AsyncStorage.setItem(CHAT_KEY, JSON.stringify([...seeded.slice(0, 5), edited, mine]));
     await loadChat();
-    const saved = parseHistory(await AsyncStorage.getItem(CHAT_KEY));
-    expect(saved?.map(m => m.id)).toEqual(['s6', 'mx1']);
+    const saved = await loadMessages();
+    expect(saved.map(m => m.id)).toEqual(['s6', 'mx1']);
+    expect(await AsyncStorage.getItem(CHAT_KEY)).toBeNull(); // legacy copy removed after the move
     expect(withoutDemoSeed(sampleHistory(NOW + 99))).toEqual([]);
   });
   it('keeps saved history and appends', async () => {
@@ -89,12 +92,30 @@ describe('chat store', () => {
     await loadChat();
     addMessages({ id: 'y', at: NOW, role: 'user', text: 'yo' });
     await new Promise(r => setTimeout(r, 0));
-    expect(parseHistory(await AsyncStorage.getItem(CHAT_KEY))?.map(m => m.id)).toEqual(['x', 'y']);
+    expect((await loadMessages()).map(m => m.id)).toEqual(['x', 'y']);
   });
   it('clear empties history for good', async () => {
     await loadChat();
     clearChat();
-    expect(parseHistory(await AsyncStorage.getItem(CHAT_KEY))).toEqual([]);
+    expect(await loadMessages()).toEqual([]);
+  });
+  it('history survives an app restart (reloads from SQLite)', async () => {
+    await loadChat();
+    addMessages({ id: 'k1', at: NOW, role: 'user', text: 'torch on karo' }, { id: 'k2', at: NOW + 1, role: 'assistant', text: 'ho gayi' });
+    await new Promise(r => setTimeout(r, 0));
+    simulateRestartForTests();
+    await loadChat();
+    expect(getChatMessages().map(m => m.id)).toEqual(['k1', 'k2']);
+  });
+  it('the legacy move happens once: later AsyncStorage copies are ignored', async () => {
+    await AsyncStorage.setItem(CHAT_KEY, JSON.stringify([{ id: 'a', at: NOW, role: 'user', text: 'one' }]));
+    await loadChat();
+    expect((await loadMessages()).map(m => m.id)).toEqual(['a']);
+    await AsyncStorage.setItem(CHAT_KEY, JSON.stringify([{ id: 'b', at: NOW, role: 'user', text: 'two' }]));
+    const { setKv } = require('../src/chat/db');
+    await setKv('chat.migrated.v1', '1');
+    await loadChat();
+    expect((await loadMessages()).map(m => m.id)).toEqual(['a']);
   });
   it('parseHistory ignores junk', () => {
     expect(parseHistory('nope')).toBeNull();
