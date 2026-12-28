@@ -2,6 +2,9 @@
 
 All notable changes to Awaaz. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [SemVer](https://semver.org/).
 
+## Unreleased (OTA, Day 11)
+- Routines run from voice: subah, ghar, class, namaz (see docs/routines.md).
+
 ## 0.5.0 (2026-12-28)
 - Chat history moved to SQLite (expo-sqlite), old AsyncStorage history migrated once. "Pichli baat yaad rakho": Awaaz remembers the last command ("wahi dobara karo", "usko WhatsApp karo"). Memory is on-device only.
 

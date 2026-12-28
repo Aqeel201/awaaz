@@ -26,6 +26,8 @@ export interface DemoAction {
   intent?: Intent;
   /** Weather question: which day to answer in Chat. */
   weatherDay?: 'aaj' | 'kal';
+  /** Routine to run on Thinking (Day 11); the result is written to Chat. */
+  routineId?: 'subah' | 'ghar' | 'class' | 'namaz';
   confirm: null | {
     title: string;
     sub: string;

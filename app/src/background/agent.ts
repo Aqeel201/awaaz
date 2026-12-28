@@ -264,6 +264,11 @@ export class BackgroundAgent {
       await this.deps.speak(reply);
       return;
     }
+    if (intent.type === 'routine') {
+      this.deps.record({ id: id(), at, role: 'assistant', text: 'Routine app kholkar chalti hai (app band thi).' });
+      await this.deps.speak('Routine ke liye Awaaz app kholein, phir wahi bolein.');
+      return;
+    }
     if (intent.type === 'unknown') {
       this.deps.record({ id: id(), at, role: 'assistant', text: 'Samajh nahi aaya (app band thi).' });
       await this.deps.speak(SAY.unknown);

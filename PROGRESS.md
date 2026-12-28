@@ -2,6 +2,19 @@
 
 _Last update: 2026-12-26 · branch `feat/2026-12-26-contact-nicknames` → `main` · v0.3.0 (versionCode 8)_
 
+## ✅ Din 11 (2026-12-29, OTA update): Routines
+
+- **Routines ab chalti hain:** "Good morning Awaaz", "Ghar ja raha hoon", "Class shuru", "Namaz ka waqt" bolein, Awaaz steps chala kar Chat mein ✓/✗ summary likhti hai.
+- **Subah:** Clock app khulti hai, aaj ka mausam, khabrein Din 12 mein. **Ghar:** Maps khulta hai; Ammi ko WhatsApp aap alag se bolte hain (Haan ke baad). **Class / Namaz:** volume mute + 1 ghante / 20 minute ka reminder.
+- **Safety:** routine khud call/SMS/WhatsApp nahi karti. Routines tab mein band routine kuch nahi chalati.
+- **Tests:** 406 se 418 ✅, typecheck ✅. Sirf JS, isliye OTA (naya APK nahi).
+
+### 📘 Seekho: Routine = chhote commands ki list
+- **File:** `app/src/routines/run.ts`
+- **Concept:** har step wohi `runAction` hai jo aam command chalata hai, is liye safety rules ek jaise rehte hain; dependencies (`deps`) pass karne se test mein asli phone ki zaroorat nahi.
+
+⏭️ **Agla (Din 12):** Mausam, namaz timings, khabrein.
+
 ## ✅ Din 10 (2026-12-28, v0.5.0 APK): Chat history (SQLite) + "pichli baat yaad rakho"
 
 - **Chat history ab SQLite mein:** app band karke kholein, purani baatein wahin milti hain. Purani (AsyncStorage) history ek baar khud naye database mein chali jati hai, kuch delete nahi hota.

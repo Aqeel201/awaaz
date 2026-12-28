@@ -35,6 +35,14 @@ const WORD = {
   weather: W('mausam|mosam|weather|baarish|barish|garmi|sardi|موسم|मौसम|बारिश|بارش'),
 };
 
+/** Day 11: routine phrases (checked first, so "ghar ja raha hoon" is not read as an app / call). */
+const ROUTINE_PHRASES: [string, RegExp][] = [
+  ['subah', /(^|\s)(good morning|gud morning|subah bakhair|subah ki shuruaat|subah ka routine|صبح بخیر)(\s|$)/],
+  ['ghar', /(^|\s)(ghar ja raha|ghar jaa raha|ghar ja rahi|ghar jar raha|ghar ke liye nikl|ghar nikal raha|going home)/],
+  ['class', /(^|\s)(class shuru|class start|class mode|class ka waqt)(\s|$)/],
+  ['namaz', /(^|\s)(namaz ka waqt|namaz mode|sukoon time|namaz time|نماز کا وقت)(\s|$)/],
+];
+
 const OFF = W('band|off|bujha|bujhao|bund|بند|बंद|बुझा');
 const MORE = W('barha[a-z]*|zyada|ziada|tez|up|increase|بڑھاو|बढ़ाओ');
 const LESS = W('kam|ghata[a-z]*|down|decrease|dheema|dheemi|کم|कम');
@@ -143,6 +151,8 @@ export function parseRules(input: string): Intent | null {
   const t = normalize(input);
   if (!t) return null;
   const src = 'rules' as const;
+
+  for (const [id, re] of ROUTINE_PHRASES) if (re.test(t)) return { type: 'routine', query: id, source: src };
 
   if (WORD.whatsapp.test(t) && !WORD.open.test(t)) {
     return { type: 'whatsapp', contact: contactBefore(t), message: messageAfter(t), source: src };

@@ -106,6 +106,13 @@ export function intentToAction(i: Intent, phrase: string): DemoAction {
     return { ...base, kind: 'weather', needsInternet: true, weatherDay: i.query === 'kal' ? 'kal' : 'aaj', steps: [`Matlab samjha: Mausam ka sawal${via}`, 'Jagah: Skardu', 'Jawab tayyar'], confirm: null, done: null, chat: null };
   }
 
+  if (i.type === 'routine') {
+    const id = (['subah', 'ghar', 'class', 'namaz'] as const).find(r => r === i.query) ?? 'subah';
+    const name = { subah: 'Subah ki shuruaat', ghar: 'Ghar ja raha hoon', class: 'Class mode', namaz: 'Namaz / Sukoon time' }[id];
+    // Like weather: the steps run on Thinking and the summary lands in Chat (no confirm sheet).
+    return { ...base, kind: 'routine', routineId: id, needsInternet: false, steps: [`Matlab samjha: Routine${via}`, name, 'Steps chal rahe hain'], confirm: null, done: null, chat: null };
+  }
+
   if (i.type === 'unknown') {
     return {
       ...base,

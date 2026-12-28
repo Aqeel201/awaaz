@@ -11,6 +11,7 @@ import { parseWithMemory } from '../src/brain/memory';
 import { withContact } from '../src/contacts/resolve';
 import { isDirect } from '../src/brain/toAction';
 import { weatherReply } from '../src/brain/weather';
+import { runRoutine } from '../src/routines/run';
 import { addMessages, newId } from '../src/chat/store';
 import { getCurrentAction, getHeard, isLive, isOnline, setActionObject, setActionResult } from '../src/flow/model';
 import { useDesignFrame } from '../src/layout';
@@ -72,6 +73,12 @@ export default function Thinking() {
       const a = intentToAction(found, text);
       if (a.weatherDay) {
         const reply = await weatherReply(a.weatherDay);
+        if (!alive) return;
+        const now = Date.now();
+        addMessages({ id: newId(), at: now, role: 'user', text }, { id: newId(), at: now + 1, role: 'assistant', text: reply });
+      }
+      if (a.routineId) {
+        const reply = await runRoutine(a.routineId);
         if (!alive) return;
         const now = Date.now();
         addMessages({ id: newId(), at: now, role: 'user', text }, { id: newId(), at: now + 1, role: 'assistant', text: reply });
