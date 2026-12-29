@@ -47,6 +47,8 @@ export interface AgentDeps {
   /** Native confirm card / notification; null when this APK has none. */
   confirm(title: string, body: string, yesLabel: string, urls: string[]): ConfirmStatus | null;
   weather(day: 'aaj' | 'kal'): Promise<string>;
+  /** Namaz timings / headlines (Day 12); optional so older callers keep working. */
+  info?(intent: Intent): Promise<string>;
   speak(text: string): Promise<unknown>;
   /** Adds what happened to the Chat history (seen when the app is opened). */
   record(...m: ChatMessage[]): void;
@@ -260,6 +262,12 @@ export class BackgroundAgent {
 
     if (intent.type === 'weather') {
       const reply = await this.deps.weather(intent.query === 'kal' ? 'kal' : 'aaj');
+      this.deps.record({ id: id(), at, role: 'assistant', text: reply });
+      await this.deps.speak(reply);
+      return;
+    }
+    if ((intent.type === 'prayer' || intent.type === 'news') && this.deps.info) {
+      const reply = await this.deps.info(intent);
       this.deps.record({ id: id(), at, role: 'assistant', text: reply });
       await this.deps.speak(reply);
       return;

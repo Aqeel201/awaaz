@@ -11,6 +11,7 @@ import { AwaazWake } from '../../modules/awaaz-wake';
 import { backgroundDeps, runAction } from '../actions/execute';
 import { withContact } from '../contacts/resolve';
 import { parseWithMemory } from '../brain/memory';
+import { infoReply } from '../brain/info';
 import { weatherReply } from '../brain/weather';
 import { addMessages } from '../chat/store';
 import { DEFAULT_NAME, DEFAULT_VOICE, ONBOARDING_KEYS, isValidName, isVoiceId, type VoiceId } from '../onboarding/model';
@@ -42,6 +43,7 @@ export function defaultAgentDeps(): AgentDeps {
     resolve: intent => withContact(intent),
     confirm: (title, body, yes, urls) => AwaazActions?.showConfirm?.(title, body, yes, urls) ?? null,
     weather: day => weatherReply(day),
+    info: intent => infoReply(intent),
     speak: text => speakReply(text, voice),
     record: (...m) => addMessages(...m),
     stopNative: () => {

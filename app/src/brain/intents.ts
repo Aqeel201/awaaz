@@ -16,6 +16,8 @@ export const INTENT_TYPES = [
   'wifi',
   'bluetooth',
   'weather',
+  'prayer',
+  'news',
   'routine',
   'unknown',
 ] as const;
@@ -33,7 +35,7 @@ export interface Intent {
   time?: string;
   /** App name for open_app ("WhatsApp", "Camera"). */
   app?: string;
-  /** Search words for search_google / search_youtube; "kal" / "aaj" for weather; routine id (subah, ghar, class, namaz) for routine. */
+  /** Search words for search_google / search_youtube; "kal" / "aaj" for weather; prayer name (fajr, zuhr, asr, maghrib, isha, agli) for prayer; routine id (subah, ghar, class, namaz) for routine. */
   query?: string;
   /** torch / wifi / bluetooth: on or off. volume: up, down, mute, max, on (= unmute), set (= `level`). */
   state?: 'on' | 'off' | 'up' | 'down' | 'mute' | 'max' | 'set';

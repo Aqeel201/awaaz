@@ -7,6 +7,8 @@ const ok = (): ActionResult => ({ ok: true, title: 't', sub: 's', line: 'l', sta
 const deps = (o: Partial<RoutineDeps> = {}): RoutineDeps & { run: jest.Mock } => ({
   run: jest.fn(async () => ok()),
   weather: async () => 'Abhi Skardu mein 2°C hai.',
+  news: async () => 'Dawn ki taaza sarkhiyan:\n1. Headline one',
+  prayer: async () => 'Agli namaz Zuhr hai.',
   enabled: async () => true,
   ...o,
 }) as RoutineDeps & { run: jest.Mock };
@@ -32,12 +34,13 @@ describe('routine phrases', () => {
 });
 
 describe('runRoutine', () => {
-  it('subah: opens Clock, speaks weather, says news is not there yet', async () => {
+  it('subah: opens Clock, speaks weather, adds next namaz and headlines', async () => {
     const d = deps();
     const r = await runRoutine('subah', d);
     expect(d.run).toHaveBeenCalledWith(expect.objectContaining({ type: 'alarm' }));
     expect(r).toContain('Skardu mein 2°C');
-    expect(r).toContain('Din 12');
+    expect(r).toContain('Agli namaz Zuhr');
+    expect(r).toContain('Headline one');
     expect(r).toContain('ho gaya');
   });
   it('ghar never messages by itself', async () => {

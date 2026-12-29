@@ -106,6 +106,11 @@ export function intentToAction(i: Intent, phrase: string): DemoAction {
     return { ...base, kind: 'weather', needsInternet: true, weatherDay: i.query === 'kal' ? 'kal' : 'aaj', steps: [`Matlab samjha: Mausam ka sawal${via}`, 'Jagah: Skardu', 'Jawab tayyar'], confirm: null, done: null, chat: null };
   }
 
+  if (i.type === 'prayer' || i.type === 'news') {
+    const prayer = i.type === 'prayer';
+    return { ...base, kind: i.type, answer: i.type, needsInternet: true, steps: [`Matlab samjha: ${prayer ? 'Namaz ke auqaat' : 'Khabrein'}${via}`, prayer ? 'Jagah: Skardu' : 'Source: Dawn', 'Jawab tayyar'], confirm: null, done: null, chat: null };
+  }
+
   if (i.type === 'routine') {
     const id = (['subah', 'ghar', 'class', 'namaz'] as const).find(r => r === i.query) ?? 'subah';
     const name = { subah: 'Subah ki shuruaat', ghar: 'Ghar ja raha hoon', class: 'Class mode', namaz: 'Namaz / Sukoon time' }[id];

@@ -10,6 +10,7 @@ import { intentToAction } from '../src/brain';
 import { parseWithMemory } from '../src/brain/memory';
 import { withContact } from '../src/contacts/resolve';
 import { isDirect } from '../src/brain/toAction';
+import { infoReply } from '../src/brain/info';
 import { weatherReply } from '../src/brain/weather';
 import { runRoutine } from '../src/routines/run';
 import { addMessages, newId } from '../src/chat/store';
@@ -73,6 +74,12 @@ export default function Thinking() {
       const a = intentToAction(found, text);
       if (a.weatherDay) {
         const reply = await weatherReply(a.weatherDay);
+        if (!alive) return;
+        const now = Date.now();
+        addMessages({ id: newId(), at: now, role: 'user', text }, { id: newId(), at: now + 1, role: 'assistant', text: reply });
+      }
+      if (a.answer && a.intent) {
+        const reply = await infoReply(a.intent);
         if (!alive) return;
         const now = Date.now();
         addMessages({ id: newId(), at: now, role: 'user', text }, { id: newId(), at: now + 1, role: 'assistant', text: reply });

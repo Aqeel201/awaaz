@@ -8,6 +8,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { runAction, type ActionResult } from '../actions/execute';
 import type { Intent } from '../brain/intents';
+import { newsReply, prayerReply } from '../brain/info';
 import { weatherReply } from '../brain/weather';
 import { ROUTINES, ROUTINES_KEY, parseState, type Routine } from './model';
 
@@ -16,6 +17,10 @@ export type RunnableId = 'subah' | 'ghar' | 'class' | 'namaz';
 export interface RoutineDeps {
   run: (i: Intent) => Promise<ActionResult>;
   weather: () => Promise<string>;
+  /** Top headlines (Day 12). */
+  news: () => Promise<string>;
+  /** Next namaz (Day 12). */
+  prayer: () => Promise<string>;
   /** Is this routine switched on in the Routines tab? */
   enabled: (id: Routine['id']) => Promise<boolean>;
 }
@@ -23,6 +28,8 @@ export interface RoutineDeps {
 export const defaultRoutineDeps: RoutineDeps = {
   run: i => runAction(i),
   weather: () => weatherReply('aaj'),
+  news: () => newsReply(2),
+  prayer: () => prayerReply('agli'),
   enabled: async id => {
     try {
       return parseState(await AsyncStorage.getItem(ROUTINES_KEY))[id];
@@ -56,7 +63,8 @@ export async function runRoutine(id: RunnableId, deps: RoutineDeps = defaultRout
     case 'subah': {
       await attempt({ type: 'alarm', source: src }, 'Clock app khol di (alarm wahan se band karein)', 'Clock nahi khuli');
       lines.push(step(true, await deps.weather().catch(() => 'Mausam abhi nahi mil saka.')));
-      lines.push('• Khabrein: abhi nahi, Din 12 mein aayengi.');
+      lines.push(step(true, await deps.prayer().catch(() => 'Namaz ke auqaat abhi nahi mil sake.')));
+      lines.push(step(true, (await deps.news().catch(() => 'Khabrein abhi nahi mil sakin.')).replace(/\n/g, '\n   ')));
       break;
     }
     case 'ghar': {

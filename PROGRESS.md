@@ -2,6 +2,21 @@
 
 _Last update: 2026-12-26 · branch `feat/2026-12-26-contact-nicknames` → `main` · v0.3.0 (versionCode 8)_
 
+## ✅ Din 12 (2026-12-30, OTA update): Namaz timings + khabrein
+
+- **Namaz ke auqaat:** "agli namaz kab hai" (kitni der baad), "fajr kitne baje", "namaz ke timings batao". Skardu ke liye, Karachi method + Hanafi Asr. Waqt hisaab se nikalte hain, masjid ki azan se 1-2 minute farq ho sakta hai.
+- **Khabrein:** "khabrein sunao" / "news" par Dawn ki top 3 sarkhiyan Chat mein aur bol kar.
+- **Subah routine:** ab mausam ke saath agli namaz aur 2 sarkhiyan bhi.
+- **Background mein bhi:** "Hey Awaaz" ke baad bhi yehi jawab bolte hain.
+- **Imandari:** internet na ho ya source down ho to saaf likhti hai, andaza nahi.
+- **Tests:** 418 se 439 ✅, typecheck ✅. Sirf JS, isliye OTA (naya APK nahi).
+
+### 📘 Seekho: Free API + RSS
+- **File:** `app/src/brain/info.ts`
+- **Concept:** `fetch` ko parameter bana dein to test mein nakli jawab de sakte hain. RSS sirf XML hai: `<item><title>` nikalna kaafi hai, CDATA aur `&amp;` decode karna na bhoolein. Waqt hamesha Pakistan zone mein gino (UTC + 5), phone zone par bharosa nahi.
+
+⏭️ **Agla (Din 13):** Lock-screen bubble / floating mic.
+
 ## ✅ Din 11 (2026-12-29, OTA update): Routines
 
 - **Routines ab chalti hain:** "Good morning Awaaz", "Ghar ja raha hoon", "Class shuru", "Namaz ka waqt" bolein, Awaaz steps chala kar Chat mein ✓/✗ summary likhti hai.
