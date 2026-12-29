@@ -2,6 +2,9 @@
 
 All notable changes to Awaaz. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow [SemVer](https://semver.org/).
 
+## Unreleased (OTA, Day 12)
+- Namaz timings ("agli namaz kab hai", "fajr kitne baje", "namaz ke timings") from Aladhan (free, no key, Karachi method, Hanafi Asr) for Skardu, and headlines ("khabrein sunao") from Dawn RSS. Works in the app and with "Hey Awaaz" in the background. The "Subah" routine now adds the next namaz and two headlines (see docs/info.md).
+
 ## Unreleased (OTA, Day 11)
 - Routines run from voice: subah, ghar, class, namaz (see docs/routines.md).
 
