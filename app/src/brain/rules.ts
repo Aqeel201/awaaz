@@ -32,6 +32,7 @@ const WORD = {
   volume: W('volume|awaaz|awaz|آواز|वॉल्यूम'),
   wifi: /wi-?\s?fi|وائی\s?فائی|वाई\s?फाई/,
   bluetooth: /blue\s?tooth|بلوٹوتھ|ब्लूटूथ/,
+  news: W('khabrein|khabren|khabar|khabrain|news|headlines|sarkhiyan|sarkhiyaan|خبریں|خبر|ख़बरें|खबरें|समाचार'),
   weather: W('mausam|mosam|weather|baarish|barish|garmi|sardi|موسم|मौसम|बारिश|بارش'),
 };
 
@@ -40,7 +41,7 @@ const ROUTINE_PHRASES: [string, RegExp][] = [
   ['subah', /(^|\s)(good morning|gud morning|subah bakhair|subah ki shuruaat|subah ka routine|صبح بخیر)(\s|$)/],
   ['ghar', /(^|\s)(ghar ja raha|ghar jaa raha|ghar ja rahi|ghar jar raha|ghar ke liye nikl|ghar nikal raha|going home)/],
   ['class', /(^|\s)(class shuru|class start|class mode|class ka waqt)(\s|$)/],
-  ['namaz', /(^|\s)(namaz ka waqt|namaz mode|sukoon time|namaz time|نماز کا وقت)(\s|$)/],
+  ['namaz', /(^|\s)(namaz ka waqt|namaz mode|sukoon time|namaz time|نماز کا وقت)(?!\s+(kya|kab|kitne|kitna|bata|batao|batain))(\s|$)/],
 ];
 
 const OFF = W('band|off|bujha|bujhao|bund|بند|बंद|बुझा');
@@ -147,6 +148,25 @@ function messageAfter(t: string): string | undefined {
   return msg || undefined;
 }
 
+const PRAYER_NAMES: [string, RegExp][] = [
+  ['fajr', W('fajr|fajar|fajer|فجر|फज्र|फजर')],
+  ['zuhr', W('zuhr|zohar|zuhar|dhuhr|zohr|ظہر|ज़ुहर|जुहर')],
+  ['asr', W('asr|asar|عصر|अस्र')],
+  ['maghrib', W('maghrib|magrib|maghreb|مغرب|मग़रिब|मगरिब')],
+  ['isha', W('isha|esha|ishaa|عشاء|عشا|इशा')],
+];
+const TIMING = W('kab|kitne baje|timing|timings|time|waqt|azan|adhan|auqaat|اوقات|کب|कब|टाइम');
+const NAMAZ = W('namaz|namaaz|salah|salat|prayer|prayers|نماز|नमाज़|नमाज');
+const NEXT = W('agli|next|اگلی');
+/** "agli namaz kab hai" -> 'agli'; "fajr ka time" -> 'fajr'; "namaz ke timings" -> 'all'; else null. */
+function parsePrayer(t: string): string | null {
+  const named = PRAYER_NAMES.find(([, re]) => re.test(t));
+  if (!named && !NAMAZ.test(t)) return null;
+  if (!TIMING.test(t) && !NEXT.test(t)) return null;
+  if (named) return named[0];
+  return NEXT.test(t) ? 'agli' : 'all';
+}
+
 export function parseRules(input: string): Intent | null {
   const t = normalize(input);
   if (!t) return null;
@@ -166,6 +186,10 @@ export function parseRules(input: string): Intent | null {
   if (WORD.torch.test(t)) return { type: 'torch', state: OFF.test(t) ? 'off' : 'on', source: src };
   if (WORD.wifi.test(t)) return { type: 'wifi', state: OFF.test(t) ? 'off' : 'on', source: src };
   if (WORD.bluetooth.test(t)) return { type: 'bluetooth', state: OFF.test(t) ? 'off' : 'on', source: src };
+  // Day 12: namaz timings ("agli namaz kab hai", "fajr kitne baje") and headlines.
+  const prayer = parsePrayer(t);
+  if (prayer) return { type: 'prayer', query: prayer, source: src };
+  if (WORD.news.test(t)) return { type: 'news', source: src };
   if (WORD.weather.test(t)) return { type: 'weather', query: /kal|tomorrow|کل|कल/.test(t) ? 'kal' : 'aaj', source: src };
 
   if (UNMUTE.test(t)) return { type: 'volume', state: 'on', source: src };
